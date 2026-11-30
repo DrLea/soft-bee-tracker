@@ -15,7 +15,8 @@ const eslintConfig = defineConfig([
     'playwright-report/**',
     'test-results/**',
     'blob-report/**',
-    'src/types/supabase-schema.ts'
+    'src/types/supabase-schema.ts',
+    'extension/dist/**'
   ]),
   ...nextVitals,
   ...nextTs,

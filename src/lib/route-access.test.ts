@@ -56,6 +56,7 @@ const ROUTE_CLASSIFICATION: Record<keyof typeof ROUTES, 'public' | readonly User
   TERMS: 'public',
   PROJECTS: ALL_ROLES,
   TRACKER: ALL_ROLES,
+  EXTENSION_AUTH: ALL_ROLES,
   PROFILE: ALL_ROLES,
   CREW: ['manager', 'admin'],
   REPORTS: ALL_ROLES
@@ -154,7 +155,7 @@ describe('parseUserRole', () => {
 });
 
 describe('getSafeRedirectPath', () => {
-  it.each(['/crew', '/tracker?tab=week', '/users/42/edit#top'])('keeps the app path %s', (value) => {
+  it.each(['/crew', '/tracker?tab=week', '/users/42/edit#top', ROUTES.EXTENSION_AUTH])('keeps the app path %s', (value) => {
     expect(getSafeRedirectPath(value)).toBe(value);
   });
 

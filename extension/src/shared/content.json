@@ -1,0 +1,28 @@
+{
+  "popup": {
+    "title": "Soft Bee Tracker",
+    "checking": "Checking session…",
+    "signedOut": "Log in on the site to track time from any page.",
+    "login": "Log in",
+    "logout": "Log out",
+    "signedInAs": "Signed in",
+    "unknownEmail": "Signed in",
+    "misconfigured": "Extension is missing local Supabase settings. Copy extension/.env.example to extension/.env and rebuild.",
+    "sessionRejected": "Could not save the session. Log in again.",
+    "logoutFailed": "Could not log out of the extension. Try again.",
+    "unavailable": "Could not reach the extension. Reload it and try again."
+  },
+  "fab": {
+    "open": "Open tracker",
+    "close": "Close tracker",
+    "region": "Soft Bee tracker",
+    "checking": "Checking session…",
+    "notTracking": "Not tracking",
+    "loginHint": "Log in to track time",
+    "login": "Log in",
+    "start": "Start",
+    "stop": "Stop",
+    "continue": "Continue",
+    "misconfigured": "Extension is not configured."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "connectedTitle": "Extension connected",
+  "connectedBody": "Connected. You can close this tab.",
+  "pendingTitle": "Connecting",
+  "pendingBody": "Connecting the extension…",
+  "missingTitle": "No session",
+  "missingBody": "No session was found. Log in and try again.",
+  "rejectedTitle": "Could not connect",
+  "rejectedBody": "The extension could not keep this session. Log in again.",
+  "extensionMissingTitle": "Extension not detected",
+  "extensionMissingBody": "You are signed in, but the extension did not respond. Reload the extension and refresh this page."
+}

@@ -1,5 +1,10 @@
 {
+  "name": "soft-bee-tracker",
+  "private": true,
   "packageManager": "yarn@4.17.1",
+  "workspaces": [
+    "extension"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",

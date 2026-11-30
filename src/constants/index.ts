@@ -14,6 +14,7 @@ export const ROUTES = {
   TERMS: '/terms',
   PROJECTS: '/projects',
   TRACKER: '/tracker',
+  EXTENSION_AUTH: '/extension/auth',
   CREW: '/crew',
   REPORTS: '/reports',
   PROFILE: '/profile'

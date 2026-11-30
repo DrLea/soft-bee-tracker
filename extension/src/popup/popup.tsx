@@ -1,0 +1,63 @@
+import content from '../shared/content.json';
+import { useAuthController } from '../shared/use-auth-controller';
+import type { AuthState } from '../shared/types';
+
+export function Popup() {
+  const { state, error, login, logout } = useAuthController();
+
+  function handleLoginClick() {
+    void login();
+  }
+
+  function handleLogoutClick() {
+    void logout();
+  }
+
+  return (
+    <main className='popup'>
+      <header className='brand'>
+        <span className='mark' aria-hidden='true' />
+        <h1>{content.popup.title}</h1>
+      </header>
+      <PopupBody state={state} onLogin={handleLoginClick} onLogout={handleLogoutClick} />
+      {error ? <p className='error'>{error}</p> : null}
+    </main>
+  );
+}
+
+function PopupBody({ state, onLogin, onLogout }: PopupBodyProps) {
+  if (state === null) {
+    return <p className='body'>{content.popup.checking}</p>;
+  }
+
+  if (state.status === 'misconfigured') {
+    return <p className='body'>{content.popup.misconfigured}</p>;
+  }
+
+  if (state.status === 'signed-out') {
+    return (
+      <>
+        <p className='body'>{content.popup.signedOut}</p>
+        <button className='primary' type='button' onClick={onLogin}>
+          {content.popup.login}
+        </button>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p className='eyebrow'>{content.popup.signedInAs}</p>
+      <p className='email'>{state.email ?? content.popup.unknownEmail}</p>
+      <button className='ghost' type='button' onClick={onLogout}>
+        {content.popup.logout}
+      </button>
+    </>
+  );
+}
+
+interface PopupBodyProps {
+  state: AuthState | null;
+  onLogin: () => void;
+  onLogout: () => void;
+}
