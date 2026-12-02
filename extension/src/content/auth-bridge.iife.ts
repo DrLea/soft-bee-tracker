@@ -1,5 +1,5 @@
-import { APP_ORIGINS, EXTENSION_AUTH_PATH, EXTENSION_BRIDGE_SOURCE } from '../shared/bridge';
-import { sendExtensionRequest } from '../shared/messaging';
+import { APP_ORIGINS, EXTENSION_AUTH_PATH, EXTENSION_BRIDGE_SOURCE } from '../messaging/bridge';
+import { sendExtensionRequest } from '../messaging/messaging';
 import { isRecord, isSessionToken } from '../shared/record';
 
 window.addEventListener('message', (event) => {

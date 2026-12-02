@@ -1,16 +1,70 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
-import { HOST_ID } from '../shared/bridge';
-import content from '../shared/content.json';
-import { useAuthController } from '../shared/use-auth-controller';
+import { LOGO_MARK_PATH } from '../../../src/assets/icons/logo-mark';
+import { HOST_ID } from '../messaging/bridge';
 import type { AuthState } from '../shared/types';
+import content from '../ui/content.json';
+import { useAuthController } from '../ui/use-auth-controller';
+import {
+  applyFabPosition,
+  clampFabPosition,
+  defaultFabPosition,
+  loadFabPosition,
+  saveFabPosition,
+  type FabPosition
+} from './fab-position';
 
 const STRIP_ID = 'confyde-tracker-strip';
+const DRAG_THRESHOLD_PX = 6;
 
 export function FabApp() {
   const { state, error, login } = useAuthController();
   const [isOpen, setIsOpen] = useState(false);
+  const [position, setPosition] = useState<FabPosition>(defaultFabPosition);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<DragSession | null>(null);
+  const positionRef = useRef(position);
   const isSignedOut = state?.status === 'signed-out';
+  const dockSide = position.left < window.innerWidth / 2 ? 'start' : 'end';
+
+  useEffect(() => {
+    positionRef.current = position;
+  }, [position]);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    void loadFabPosition().then((next) => {
+      if (!isCurrent) {
+        return;
+      }
+
+      setPosition(next);
+      applyHostPosition(next);
+    });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    applyHostPosition(position);
+  }, [position]);
+
+  useEffect(() => {
+    function handleResize() {
+      const host = document.getElementById(HOST_ID);
+      const width = host?.offsetWidth || 52;
+      const height = host?.offsetHeight || 52;
+      const next = clampFabPosition(position, width, height);
+      setPosition(next);
+      void saveFabPosition(next);
+    }
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [position]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -42,8 +96,96 @@ export function FabApp() {
     };
   }, [isOpen]);
 
-  function handleToggle() {
-    setIsOpen((open) => !open);
+  function handleFabPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const host = document.getElementById(HOST_ID);
+
+    if (!host) {
+      return;
+    }
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originLeft: positionRef.current.left,
+      originTop: positionRef.current.top,
+      moved: false
+    };
+  }
+
+  function handleFabPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+
+    if (!drag.moved && Math.hypot(deltaX, deltaY) < DRAG_THRESHOLD_PX) {
+      return;
+    }
+
+    drag.moved = true;
+    setIsDragging(true);
+
+    const host = document.getElementById(HOST_ID);
+    const width = host?.offsetWidth || 52;
+    const height = host?.offsetHeight || 52;
+    const next = clampFabPosition(
+      {
+        left: drag.originLeft + deltaX,
+        top: drag.originTop + deltaY
+      },
+      width,
+      height
+    );
+
+    positionRef.current = next;
+    setPosition(next);
+  }
+
+  function handleFabPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+
+    dragRef.current = null;
+    setIsDragging(false);
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    if (!drag.moved) {
+      setIsOpen((open) => !open);
+      return;
+    }
+
+    void saveFabPosition(positionRef.current);
+  }
+
+  function handleFabPointerCancel(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+
+    dragRef.current = null;
+    setIsDragging(false);
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   }
 
   function handleLoginClick() {
@@ -51,7 +193,7 @@ export function FabApp() {
   }
 
   return (
-    <div className='dock'>
+    <div className='dock' data-side={dockSide} data-dragging={isDragging ? 'true' : 'false'}>
       {isOpen ? <TrackerStrip state={state} error={error} onLogin={handleLoginClick} /> : null}
       <button
         className='fab'
@@ -60,12 +202,24 @@ export function FabApp() {
         aria-controls={isOpen ? STRIP_ID : undefined}
         aria-label={isOpen ? content.fab.close : content.fab.open}
         data-signed-out={isSignedOut ? 'true' : 'false'}
-        onClick={handleToggle}
+        data-dragging={isDragging ? 'true' : 'false'}
+        onPointerDown={handleFabPointerDown}
+        onPointerMove={handleFabPointerMove}
+        onPointerUp={handleFabPointerUp}
+        onPointerCancel={handleFabPointerCancel}
       >
-        <PlayMark />
+        <BrandMark />
       </button>
     </div>
   );
+}
+
+function applyHostPosition(position: FabPosition) {
+  const host = document.getElementById(HOST_ID);
+
+  if (host) {
+    applyFabPosition(host, position);
+  }
 }
 
 function TrackerStrip({ state, error, onLogin }: TrackerStripProps) {
@@ -118,12 +272,21 @@ function StripBody({ state, onLogin }: StripBodyProps) {
   );
 }
 
-function PlayMark() {
+function BrandMark() {
   return (
-    <svg width='18' height='18' viewBox='0 0 18 18' aria-hidden='true'>
-      <path d='M5 3.5v11l9-5.5-9-5.5z' fill='currentColor' />
+    <svg width='18' height='21' viewBox='0 0 25 29' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'>
+      <path d={LOGO_MARK_PATH} fill='currentColor' />
     </svg>
   );
+}
+
+interface DragSession {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originLeft: number;
+  originTop: number;
+  moved: boolean;
 }
 
 interface TrackerStripProps {

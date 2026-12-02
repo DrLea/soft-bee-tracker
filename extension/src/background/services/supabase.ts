@@ -1,8 +1,8 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 
-import { EXTENSION_AUTH_PATH } from './bridge';
-import { extensionAuthStorage } from './storage';
-import type { AuthState, ExtensionConfig } from './types';
+import { extensionAuthStorage } from '../../infrastructure/storage';
+import { EXTENSION_AUTH_PATH } from '../../messaging/bridge';
+import type { AuthState, ExtensionConfig } from '../../shared/types';
 
 let client: SupabaseClient | null = null;
 

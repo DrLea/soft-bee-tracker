@@ -1,18 +1,18 @@
-import content from './content.json';
-import { isRecord, isSessionToken, readString } from './record';
-import type { AuthState, AuthStateChangedMessage, ExtensionRequest, ExtensionResponse } from './types';
+import { extensionMessages } from '../shared/messages';
+import { isRecord, isSessionToken, readString } from '../shared/record';
+import type { AuthState, AuthStateChangedMessage, ExtensionRequest, ExtensionResponse } from '../shared/types';
 
 export async function sendExtensionRequest(request: ExtensionRequest): Promise<ExtensionResponse> {
   try {
     const response: unknown = await chrome.runtime.sendMessage(request);
 
     if (!isExtensionResponse(response)) {
-      return { ok: false, message: content.popup.unavailable };
+      return { ok: false, message: extensionMessages.unavailable };
     }
 
     return response;
   } catch {
-    return { ok: false, message: content.popup.unavailable };
+    return { ok: false, message: extensionMessages.unavailable };
   }
 }
 

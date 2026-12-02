@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import content from '../shared/content.json';
-import { isExtensionRequest } from '../shared/messaging';
-import { buildLoginUrl, getExtensionClient, readExtensionConfig, refreshSessionIfDue, toAuthState } from '../shared/supabase';
+import { isExtensionRequest } from '../messaging/messaging';
+import { extensionMessages } from '../shared/messages';
 import type { AuthState, AuthStateChangedMessage, ExtensionRequest, ExtensionResponse } from '../shared/types';
+import { buildLoginUrl, getExtensionClient, readExtensionConfig, refreshSessionIfDue, toAuthState } from './services/supabase';
 
 const REFRESH_ALARM = 'confyde-refresh-session';
 const REFRESH_ALARM_MINUTES = 15;
@@ -55,7 +55,7 @@ async function storeSession(supabase: SupabaseClient, accessToken: string, refre
   });
 
   if (error || !data.session) {
-    return { ok: false, message: content.popup.sessionRejected };
+    return { ok: false, message: extensionMessages.sessionRejected };
   }
 
   const state = toAuthState(data.session);
@@ -69,7 +69,7 @@ async function clearSession(supabase: SupabaseClient): Promise<ExtensionResponse
   const { error } = await supabase.auth.signOut({ scope: 'local' });
 
   if (error) {
-    return { ok: false, message: content.popup.logoutFailed };
+    return { ok: false, message: extensionMessages.logoutFailed };
   }
 
   const state = signedOutState();
@@ -83,7 +83,7 @@ async function handleRequest(request: ExtensionRequest): Promise<ExtensionRespon
       return { ok: true, state: misconfiguredState() };
     }
 
-    return { ok: false, message: content.popup.misconfigured };
+    return { ok: false, message: extensionMessages.misconfigured };
   }
 
   const supabase = getExtensionClient(config);
@@ -153,7 +153,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       sendResponse(response);
     })
     .catch(() => {
-      sendResponse({ ok: false, message: content.popup.unavailable } satisfies ExtensionResponse);
+      sendResponse({ ok: false, message: extensionMessages.unavailable } satisfies ExtensionResponse);
     });
 
   return true;

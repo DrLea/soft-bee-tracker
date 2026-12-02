@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { isAuthStateChanged, sendExtensionRequest } from './messaging';
-import type { AuthState } from './types';
+import { isAuthStateChanged, sendExtensionRequest } from '../messaging/messaging';
+import type { AuthState } from '../shared/types';
 
 interface AuthController {
   state: AuthState | null;

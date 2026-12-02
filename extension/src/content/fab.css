@@ -4,10 +4,9 @@
 }
 
 .dock {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  position: relative;
+  width: 52px;
+  height: 52px;
   color: #1b1c23;
   font-family: Fixel, 'Avenir Next', 'Segoe UI', sans-serif;
   font-size: 14px;
@@ -26,18 +25,25 @@
   background: #1b1c23;
   color: #c3ff00;
   box-shadow: 0 12px 32px rgb(27 28 35 / 28%);
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
-.fab[data-signed-out='true'] {
+.fab[data-dragging='true'] {
+  cursor: grabbing;
+  animation: none;
+}
+
+.fab[data-signed-out='true']:not([data-dragging='true']) {
   animation: nudge 2.6s ease-in-out infinite;
 }
 
-.fab:hover {
+.fab:hover:not([data-dragging='true']) {
   transform: translateY(-1px);
 }
 
-.fab:active {
+.fab:active:not([data-dragging='true']) {
   transform: translateY(0) scale(0.98);
 }
 
@@ -47,6 +53,9 @@
 }
 
 .strip {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
   display: flex;
   max-width: min(440px, calc(100vw - 92px));
   align-items: center;
@@ -58,6 +67,11 @@
   color: #1b1c23;
   box-shadow: 0 12px 32px rgb(27 28 35 / 18%);
   animation: slide-in 180ms ease;
+}
+
+.dock[data-side='start'] .strip {
+  right: auto;
+  left: calc(100% + 8px);
 }
 
 .copy {
@@ -143,6 +157,22 @@
   from {
     opacity: 0;
     transform: translateX(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dock[data-side='start'] .strip {
+  animation-name: slide-in-start;
+}
+
+@keyframes slide-in-start {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
   }
 
   to {

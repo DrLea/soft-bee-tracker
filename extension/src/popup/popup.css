@@ -34,13 +34,19 @@ body {
 }
 
 .mark {
-  width: 18px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: #c3ff00;
+  color: #1b1c23;
+}
+
+.mark svg {
+  width: 16px;
   height: 18px;
-  border-radius: 5px;
-  background:
-    linear-gradient(#c3ff00, #c3ff00) 11px 5px / 5px 8px no-repeat,
-    #1b1c23;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
 }
 
 .body,
