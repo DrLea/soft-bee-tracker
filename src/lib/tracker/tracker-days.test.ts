@@ -20,6 +20,7 @@ function buildTracker(overrides: Partial<Tracker>): Tracker {
     startLiveDate: null,
     projectId: 'p',
     userId: 'u',
+    invoiceId: null,
     transactionId: null,
     reviewedBy: null,
     reviewedAt: null,

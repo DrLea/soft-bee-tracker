@@ -1,0 +1,90 @@
+name: Push database migrations
+
+on:
+  workflow_call:
+    inputs:
+      expected_ref:
+        description: Supabase project ref this deploy must target
+        required: true
+        type: string
+      secret_name:
+        description: Secret name that supplied SUPABASE_DB_URL, used only in error text
+        required: true
+        type: string
+    secrets:
+      SUPABASE_DB_URL:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    name: Push migrations
+    runs-on: ubuntu-latest
+    # Session pooler only (*.pooler.supabase.com:5432). Direct db.<ref>.supabase.co
+    # is IPv6-only on many projects and fails on Actions with ECONNREFUSED.
+    # Port 6543 is the transaction pooler and cannot apply migrations.
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      EXPECTED_REF: ${{ inputs.expected_ref }}
+      SECRET_NAME: ${{ inputs.secret_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.116.0
+
+      - name: Check required secret
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "Error: secret $SECRET_NAME is not set"
+            echo "Missing secret \`$SECRET_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          # Host, port, and pooler user only — never echo the full URL (it contains the DB password).
+          PARSED="$(python3 -c "import os, urllib.parse as u; p = u.urlparse(os.environ['SUPABASE_DB_URL']); print((p.hostname or '') + '|' + str(p.port or '') + '|' + u.unquote(p.username or ''))")"
+          DB_HOST="${PARSED%%|*}"
+          REST="${PARSED#*|}"
+          DB_PORT="${REST%%|*}"
+          DB_USER="${REST#*|}"
+
+          if [ -z "$DB_HOST" ] || [ -z "$DB_USER" ]; then
+            echo "Error: $SECRET_NAME is not a valid connection URI"
+            echo "Invalid \`$SECRET_NAME\` (could not parse host or user)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [[ "$DB_HOST" == db.*.supabase.co ]]; then
+            echo "Error: $SECRET_NAME uses Direct host ($DB_HOST)."
+            echo "Use Session pooler from Dashboard → Connect (host like aws-*-*.pooler.supabase.com, port 5432)."
+            echo "Direct \`db.*.supabase.co\` fails on GitHub Actions (IPv6 ECONNREFUSED)." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [[ "$DB_HOST" != *.pooler.supabase.com ]]; then
+            echo "Error: $SECRET_NAME host must be Session pooler (*.pooler.supabase.com), got: $DB_HOST"
+            echo "Expected Session pooler host \`*.pooler.supabase.com\`, got \`$DB_HOST\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "$DB_PORT" != "5432" ]; then
+            echo "Error: $SECRET_NAME port must be 5432 (Session pooler), got: ${DB_PORT:-none}"
+            echo "Port 6543 is the transaction pooler and cannot apply migrations."
+            echo "Expected Session pooler port 5432, got \`${DB_PORT:-none}\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "$DB_USER" != "postgres.$EXPECTED_REF" ]; then
+            echo "Error: $SECRET_NAME does not target Supabase $GITHUB_REF_NAME ($EXPECTED_REF)"
+            echo "Refused deploy: pooler user is not \`postgres.$EXPECTED_REF\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          echo "Target: Supabase $GITHUB_REF_NAME ($EXPECTED_REF) via $DB_HOST:5432" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show pending migrations (dry run)
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
+
+      - name: Apply migrations
+        run: supabase db push --db-url "$SUPABASE_DB_URL"

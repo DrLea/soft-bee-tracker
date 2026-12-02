@@ -21,6 +21,7 @@
     "alreadyReviewed": "This entry was already reviewed. Refresh to see the latest decision.",
     "statusChanged": "Your action wasn't completed. Refresh to see the reason.",
     "reviewedLocked": "This entry was already reviewed. Ask a manager to undo the review before changing or deleting it.",
+    "invoicedLocked": "This entry is already on an invoice and can't be changed or deleted.",
     "unexpected": "Couldn't update the review. Try again.",
     "insertReviewed": "New time entries are saved unreviewed. Save it first, then approve it."
   }

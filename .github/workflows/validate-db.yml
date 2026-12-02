@@ -19,7 +19,9 @@ jobs:
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: 2.116.0
+          # Match the supabase package used by `yarn sb:db:types` (yarn.lock: 3.0.0).
+          # v2.116.0 rewrites src/types/supabase-schema.ts, so the diff check fails.
+          version: 3.0.0
 
       - name: Apply migrations and seeds to a clean local database
         run: supabase start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
@@ -28,7 +30,8 @@ jobs:
         run: supabase db lint --local --fail-on error
 
       - name: Run database tests (pgTAP)
-        run: supabase db test --db-url postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        # CLI 3 exits before running when stdout is not a terminal unless --yes is set.
+        run: supabase db test --yes --remote=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
 
       - name: Verify generated DB types are up to date
         run: |

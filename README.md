@@ -49,7 +49,8 @@ Local/test and production settings never share a file.
 |-------------|----------|-------------------|----------|
 | Local development | `.example.env` | `.env.local` (gitignored) | Local stack, `http://127.0.0.1:54321` |
 | Automated tests (Vitest, Playwright, CI) | `.example.env` (`PLAYWRIGHT_*` section) | `vitest.setup.ts`, `playwright.config.ts`, `.github/workflows/ci.yml` — placeholder keys only | Local only — non-local URLs are rejected (`src/lib/supabase/env-safeguards.ts`) |
-| Production | Same variable names as `.example.env` | Hosting provider env settings, never in the repo | Production project (Settings → API Keys) |
+| Production | Same variable names as `.example.env` | Hosting provider env settings, never in the repo | Production project `exjukikdvztjplndojqz` (Settings → API Keys) |
+| Shared dev | Same variable names as `.example.env` | Hosting provider env settings for the dev deployment, never in the repo | Current project main `rrldpryctmbukzetxtjm` (Settings → API Keys) |
 
 | Variable | Description |
 |----------|-------------|
@@ -222,30 +223,30 @@ supabase db push --remote
 yarn sb:db:types
 ```
 
-### Production migrations
+### Hosted migrations
 
 > **Warning:** `supabase db push` targets the **local** database. The linked hosted project needs `supabase db push --remote`, and the CLI asks for confirmation.
 
-There is a single hosted Supabase project. The Vercel deployments of `dev`, `test` (Preview) and `main` (Production) all use it, so its schema must work with the code on every one of these branches.
+Git `main` deploys to the Supabase production project `exjukikdvztjplndojqz`. Git `dev` deploys to the current project's main database `rrldpryctmbukzetxtjm`, which is the shared dev database. Each database has its own schema and data.
 
-Migrations are deployed **manually only**: after the migrations are merged to `dev`, the person responsible opens **Actions → Deploy database migrations → Run workflow** and selects the `dev`, `test` or `main` branch (other branches are skipped). Nothing deploys automatically on merge.
+Migrations are deployed **manually only**: open **Actions → Deploy database migrations → Run workflow** and select `dev` or `main`. A run from any other branch fails before validation and does not deploy. Nothing deploys automatically on merge.
 
 1. `validate-db.yml` runs first: all migrations + seeds on a clean database, schema lint, pgTAP tests (`supabase/tests`), DB types.
-2. The `deploy` job waits for approval in the `production` GitHub Environment, prints the pending migrations (`db push --dry-run`) and applies them. Seeds are never applied to the hosted project.
+2. The deploy job prints the pending migrations (`db push --dry-run`) and applies them. Seeds are never applied to a hosted project. Both connection strings are repository secrets: `main` reads `SUPABASE_DB_URL_PROD`, `dev` reads `SUPABASE_DB_URL`.
 
-Because older code on `test` and `main` keeps running against the new schema:
+The workflow refuses a URL whose pooler user is not `postgres.<that project's ref>`, so the dev secret cannot reach production and the production secret cannot reach dev.
 
-- Write backward-compatible migrations (expand → contract): add new columns, tables and functions first, and drop the old ones in a later migration once no deployed branch uses them.
-- If a migration must break older code, deploy it together with promoting the code to `main`.
-- Never edit or delete a migration that has been deployed; fix it with a new migration.
-- Running the workflow from a branch that lacks migrations already applied to the database fails at `db push`; run it from the branch with the newest migrations.
+A migration that is already on `dev` is not on production until this workflow is run from `main`. On `main`, keep migrations compatible with the code already running there (expand → contract): add columns, tables, and functions first, and drop the old ones in a later migration. Never edit or delete a migration that has been deployed; fix it with a new migration. Running the workflow from a branch that lacks migrations already applied to that database fails at `db push`.
 
-Repository setup (owner, one time): create the `production` environment under **Settings → Environments**, add required reviewers, and add the `SUPABASE_DB_URL` secret (production connection string) to it.
+Repository setup (owner, one time), under **Settings → Secrets and variables → Actions → Repository secrets**. GitHub Environments are not used. A job that does not select an environment cannot read environment secrets, so both URIs must be repository secrets.
+
+- `SUPABASE_DB_URL_PROD` — Session pooler URI for production `exjukikdvztjplndojqz` (`*.pooler.supabase.com`, port **5432**, user `postgres.exjukikdvztjplndojqz`).
+- `SUPABASE_DB_URL` — Session pooler URI for dev `rrldpryctmbukzetxtjm`, same host shape and port **5432**, user `postgres.rrldpryctmbukzetxtjm`. Port 6543 is the transaction pooler and cannot apply migrations.
 
 Manual fallback, by the person responsible for the release:
 
 ```bash
-supabase link --project-ref <production-project-ref>
+supabase link --project-ref exjukikdvztjplndojqz   # production; dev is rrldpryctmbukzetxtjm
 supabase db push --remote --dry-run   # review pending migrations
 supabase db push --remote             # applies migrations only; asks for confirmation. Seeds are not applied
 ```
@@ -257,7 +258,7 @@ Migrations use 14-digit UTC timestamps: `YYYYMMDDHHmmss_description.sql`. All ta
 - **ESLint** + **Prettier** — run `yarn lint` before committing
 - **Husky** pre-commit hooks via lint-staged
 - **CI** (`.github/workflows/ci.yml`) — lint, unit tests, build, secret-leak scan and Playwright safeguards on every PR, plus `validate-db.yml` in parallel: all migrations + seeds on a clean database, `supabase db lint`, pgTAP tests (`yarn sb:test`: seeded test accounts, RLS on every public table), and a check that `src/types/supabase-schema.ts` is up to date
-- **DB deploy** (`.github/workflows/deploy-db.yml`) — manually triggered, validated, approval-gated `supabase db push` to the shared hosted project from `dev`, `test` or `main`
+- **DB deploy** (`.github/workflows/deploy-db.yml`) — manually triggered, validated `supabase db push`: git `main` to Supabase production `exjukikdvztjplndojqz`, git `dev` to the shared dev database `rrldpryctmbukzetxtjm`
 - Path alias: `@/*` → `src/*`
 
 ## AI agent setup

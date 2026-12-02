@@ -7,65 +7,59 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-db-production
+  group: deploy-db-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  # dev, test and main all share the single production Supabase project
+  # git main -> Supabase production (exjukikdvztjplndojqz)
+  # git dev  -> current project main, used as dev (rrldpryctmbukzetxtjm)
+  # workflow_dispatch has no branch filter, so a run from any other ref fails here
+  # instead of skipping the jobs and leaving a green workflow.
+  guard:
+    name: Allow only dev and main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse other branches
+        env:
+          GITHUB_REF: ${{ github.ref }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/main|refs/heads/dev)
+              echo "Deploy branch: $GITHUB_REF"
+              ;;
+            *)
+              echo "Error: deploy is allowed only from dev and main (selected: $GITHUB_REF)"
+              echo "Refused ref \`$GITHUB_REF\`. Deploy only from \`dev\` or \`main\`." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac
+
   validate:
     name: Validate database
-    if: contains(fromJSON('["refs/heads/main", "refs/heads/test", "refs/heads/dev"]'), github.ref)
+    needs: [guard]
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
     uses: ./.github/workflows/validate-db.yml
 
-  deploy:
-    name: Deploy to production
-    if: contains(fromJSON('["refs/heads/main", "refs/heads/test", "refs/heads/dev"]'), github.ref)
+  # Both connection strings are repository secrets. GitHub Environments are not used.
+  # main reads SUPABASE_DB_URL_PROD, dev reads SUPABASE_DB_URL.
+  deploy-main:
+    name: Deploy to Supabase production
     needs: [validate]
-    runs-on: ubuntu-latest
-    environment: production
-    # SUPABASE_DB_URL must be the Session pooler URI (*.pooler.supabase.com:5432).
-    # Direct db.<ref>.supabase.co is IPv6-only on many projects and fails on Actions with ECONNREFUSED.
-    env:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy-db-push.yml
+    with:
+      expected_ref: exjukikdvztjplndojqz
+      secret_name: SUPABASE_DB_URL_PROD
+    secrets:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL_PROD }}
+
+  deploy-dev:
+    name: Deploy to Supabase dev
+    needs: [validate]
+    if: github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/deploy-db-push.yml
+    with:
+      expected_ref: rrldpryctmbukzetxtjm
+      secret_name: SUPABASE_DB_URL
+    secrets:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with:
-          version: 2.116.0
-
-      - name: Check required secret
-        run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "Error: secret SUPABASE_DB_URL is not set in the 'production' environment"
-            echo "Missing secret \`SUPABASE_DB_URL\` in the \`production\` environment" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-
-          # Host only — never echo the full URL (contains the DB password).
-          DB_HOST="$(python3 -c "import os, urllib.parse as u; print(u.urlparse(os.environ['SUPABASE_DB_URL']).hostname or '')")"
-          if [ -z "$DB_HOST" ]; then
-            echo "Error: SUPABASE_DB_URL is not a valid connection URI"
-            echo "Invalid \`SUPABASE_DB_URL\` (could not parse host)" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          if [[ "$DB_HOST" == db.*.supabase.co ]]; then
-            echo "Error: SUPABASE_DB_URL uses Direct host ($DB_HOST)."
-            echo "Use Session pooler from Dashboard → Connect (host like aws-*-*.pooler.supabase.com, port 5432)."
-            echo "Direct \`db.*.supabase.co\` fails on GitHub Actions (IPv6 ECONNREFUSED)." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          if [[ "$DB_HOST" != *.pooler.supabase.com ]]; then
-            echo "Error: SUPABASE_DB_URL host must be Session pooler (*.pooler.supabase.com), got: $DB_HOST"
-            echo "Expected Session pooler host \`*.pooler.supabase.com\`, got \`$DB_HOST\`" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-
-      - name: Show pending migrations (dry run)
-        run: supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
-
-      - name: Apply migrations
-        run: supabase db push --db-url "$SUPABASE_DB_URL"

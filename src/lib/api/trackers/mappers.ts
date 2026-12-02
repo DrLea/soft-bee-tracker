@@ -11,7 +11,7 @@ export type UpdateTrackerRow = Database['public']['Tables']['trackers']['Update'
 type TrackerReviewRow = Database['public']['Tables']['tracker_reviews']['Row'];
 
 export const TRACKER_COLUMNS =
-  'id, created_at, updated_at, date, description, duration_minutes, is_live, live_duration_minutes, live_status, status, start_live_date, project_id, user_id, transaction_id, reviewed_by, reviewed_at, review_note';
+  'id, created_at, updated_at, date, description, duration_minutes, invoice_id, is_live, live_duration_minutes, live_status, status, start_live_date, project_id, user_id, transaction_id, reviewed_by, reviewed_at, review_note';
 
 export function mapTrackerRowToTracker(row: TrackerRow): Tracker {
   return {
@@ -21,6 +21,7 @@ export function mapTrackerRowToTracker(row: TrackerRow): Tracker {
     date: row.date,
     description: row.description,
     durationMinutes: row.duration_minutes,
+    invoiceId: row.invoice_id,
     isLive: row.is_live,
     liveDurationMinutes: row.live_duration_minutes,
     liveStatus: row.live_status,
@@ -120,7 +121,8 @@ const REVIEW_ERROR_MESSAGES: Record<string, string> = {
   'tracker_review.undo_reason_required': content.reviewErrors.undoReasonRequired,
   'tracker_review.reason_too_long': content.reviewErrors.reasonTooLong,
   'tracker_review.reviewed_locked': content.reviewErrors.reviewedLocked,
-  'tracker_review.insert_reviewed': content.reviewErrors.insertReviewed
+  'tracker_review.insert_reviewed': content.reviewErrors.insertReviewed,
+  'invoice.entry_locked': content.reviewErrors.invoicedLocked
 };
 
 export interface TrackerDatabaseError {

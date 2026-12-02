@@ -20,7 +20,7 @@
     "sb:stop": "supabase stop",
     "sb:status": "supabase status",
     "sb:reset": "supabase db reset --local",
-    "sb:test": "supabase db test --db-url postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres",
+    "sb:test": "supabase db test --yes --remote=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres",
     "sb:db:types": "supabase gen types typescript > src/types/supabase-schema.ts"
   },
   "lint-staged": {
@@ -34,6 +34,7 @@
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
     "@tanstack/react-query": "^5.101.0",
+    "big.js": "^7.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
@@ -56,6 +57,7 @@
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@tailwindcss/postcss": "^4.3.0",
+    "@types/big.js": "^7",
     "@types/node": "25.9.2",
     "@types/react": "19.2.17",
     "eslint": "^9.20.1",

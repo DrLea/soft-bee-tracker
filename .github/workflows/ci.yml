@@ -91,7 +91,12 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
 
       - name: Install Playwright Chromium browser
-        run: yarn playwright install --with-deps chromium
+        # --with-deps also apt-installs large font packages (fonts-wqy-zenhei,
+        # fonts-freefont-ttf, fonts-ipafont-gothic). Those fetches time out against
+        # the Ubuntu archive and fail the job with apt exit 100. GitHub-hosted
+        # Ubuntu images already provide the shared libraries Chromium needs, and
+        # these tests only assert Latin text and URLs.
+        run: yarn playwright install chromium
 
       - name: Run Playwright E2E safeguard tests
         run: yarn test:e2e

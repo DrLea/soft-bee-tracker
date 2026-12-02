@@ -46,6 +46,7 @@ function tracker(
     projectId,
     userId,
     transactionId: null,
+    invoiceId: null,
     reviewedBy: null,
     reviewedAt: null,
     reviewNote: null

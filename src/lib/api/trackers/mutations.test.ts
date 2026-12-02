@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import content from './content.json';
 import {
   approveTracker,
   createTracker,
@@ -37,6 +38,7 @@ const trackerRow = {
   start_live_date: '2026-11-05T11:00:00.000Z',
   project_id: 'project-1',
   user_id: 'user-1',
+  invoice_id: null,
   transaction_id: null,
   reviewed_by: null,
   reviewed_at: null,
@@ -57,6 +59,7 @@ const runningTracker: Tracker = {
   startLiveDate: '2026-11-05T11:58:30.000Z',
   projectId: 'project-1',
   userId: 'user-1',
+  invoiceId: null,
   transactionId: null,
   reviewedBy: null,
   reviewedAt: null,
@@ -259,7 +262,8 @@ describe('tracker review mutations', () => {
       'tracker_review.reviewed_locked',
       400,
       'This entry was already reviewed. Ask a manager to undo the review before changing or deleting it.'
-    ]
+    ],
+    ['invoice.entry_locked', 400, content.reviewErrors.invoicedLocked]
   ])('maps the %s key to its message', async (hint, status, message) => {
     // the message text is deliberately unrelated: only the hint key may drive the mapping
     mockTrackersTable({
@@ -307,10 +311,36 @@ describe('tracker write errors', () => {
     await expect(updateTracker({ trackerId: 'tracker-1', entry })).rejects.toEqual({ message: lockedMessage, statusCode: 400 });
   });
 
+  it('explains an invoiced entry when editing it', async () => {
+    mockTrackersTable({
+      data: null,
+      error: { code: '23514', message: 'an invoiced time entry cannot be changed', hint: 'invoice.entry_locked' },
+      status: 400
+    });
+
+    await expect(updateTracker({ trackerId: 'tracker-1', entry })).rejects.toEqual({
+      message: content.reviewErrors.invoicedLocked,
+      statusCode: 400
+    });
+  });
+
   it('explains a locked entry when deleting it', async () => {
     mockTrackersTable({ data: null, error: lockedError, status: 400 });
 
     await expect(deleteTracker({ ...runningTracker, status: 'approved' })).rejects.toEqual({ message: lockedMessage, statusCode: 400 });
+  });
+
+  it('explains an invoiced entry when deleting it', async () => {
+    mockTrackersTable({
+      data: null,
+      error: { code: '23514', message: 'an invoiced time entry cannot be changed', hint: 'invoice.entry_locked' },
+      status: 400
+    });
+
+    await expect(deleteTracker({ ...runningTracker, status: 'approved' })).rejects.toEqual({
+      message: content.reviewErrors.invoicedLocked,
+      statusCode: 400
+    });
   });
 
   it('cancels delete when the status no longer matches what the ui showed', async () => {

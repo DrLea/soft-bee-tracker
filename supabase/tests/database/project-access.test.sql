@@ -1,6 +1,6 @@
 begin;
 
-select plan(37);
+select plan(41);
 
 -- seeded: admin a01, manager a02 (responsible for the seeded projects), worker a03.
 -- two more managers are added here.
@@ -337,6 +337,42 @@ select is(
    where manager_id is distinct from (select auth.uid()) and not private.is_project_member(id)),
   0,
   'staff see only the projects they are assigned to'
+);
+
+-- a02 has both names; f002 was created with neither. staff share Handed over with both.
+select is(
+  (select count(*)::int from public.get_project_people()
+   where id = '00000000-0000-0000-0000-000000000a02' and email is null),
+  1,
+  'staff are not sent an email when both name parts are present'
+);
+
+select is(
+  (select email from public.get_project_people() where id = '00000000-0000-0000-0000-00000000f002'),
+  'manager2@access.test',
+  'staff are sent an email when both name parts are blank'
+);
+
+select is(
+  (select email from public.get_project_people() where id = '00000000-0000-0000-0000-000000000a03'),
+  'worker@softbee.dev',
+  'staff still receive their own email'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+
+update public.users
+set first_name = 'Mark', last_name = ''
+where id = '00000000-0000-0000-0000-00000000f002';
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000a03","role":"authenticated","user_role":"worker"}', true);
+
+select is(
+  (select email from public.get_project_people() where id = '00000000-0000-0000-0000-00000000f002'),
+  'manager2@access.test',
+  'staff are sent an email when only one name part is present'
 );
 
 select * from finish();
