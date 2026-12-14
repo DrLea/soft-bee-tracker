@@ -6,6 +6,7 @@ import { crewKeys } from '@/lib/api/crew/queries';
 import { mapCreateProjectArgs, mapProjectChangesToRow, mapProjectRowToProject, PROJECT_COLUMNS } from '@/lib/api/projects/mappers';
 import { projectKeys } from '@/lib/api/projects/queries';
 import type {
+  AddProjectMembersInput,
   CreatedProject,
   CreateProjectInput,
   Project,
@@ -85,6 +86,26 @@ export async function addProjectMember({ projectId, userId }: ProjectMemberInput
   }
 }
 
+export async function addProjectMembers({ projectId, userIds }: AddProjectMembersInput): Promise<void> {
+  const uniqueIds = [...new Set(userIds)];
+
+  if (uniqueIds.length === 0) {
+    return;
+  }
+
+  const supabase = createBrowserClient();
+  const { error, status } = await supabase
+    .from('project_members')
+    .insert(uniqueIds.map((userId) => ({ project_id: projectId, user_id: userId })));
+
+  if (error) {
+    throw {
+      message: error.message,
+      statusCode: status
+    } satisfies ApiError;
+  }
+}
+
 export async function removeProjectMember({ projectId, userId }: ProjectMemberInput): Promise<void> {
   const supabase = createBrowserClient();
   const { error, status } = await supabase.from('project_members').delete().eq('project_id', projectId).eq('user_id', userId);
@@ -111,6 +132,10 @@ export function useUpdateProjectStatus() {
 
 export function useAddProjectMember() {
   return useProjectMutation(addProjectMember);
+}
+
+export function useAddProjectMembers() {
+  return useProjectMutation(addProjectMembers);
 }
 
 export function useRemoveProjectMember() {

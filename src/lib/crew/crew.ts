@@ -28,12 +28,89 @@ export function filterMembers(members: CrewMember[], filters: CrewFilters): Crew
 
   return members.filter((member) => {
     const matchesQuery = !query || `${member.firstName} ${member.lastName} ${member.email}`.toLowerCase().includes(query);
-    const matchesRole = filters.role === ALL_FILTER || member.role === filters.role;
-    const matchesPosition = filters.position === ALL_FILTER || member.position === filters.position;
-    const matchesStatus = filters.status === ALL_FILTER || member.status === filters.status;
+    const matchesRole = filters.roles.length === 0 || filters.roles.includes(member.role);
+    const matchesPosition = filters.positions.length === 0 || (member.position !== null && filters.positions.includes(member.position));
+    const matchesStatus = filters.statuses.length === 0 || filters.statuses.includes(member.status);
 
     return matchesQuery && matchesRole && matchesPosition && matchesStatus;
   });
+}
+
+export function parseCrewFilters(searchParams: Pick<URLSearchParams, 'get' | 'getAll'>): CrewFilters {
+  const rawRole = searchParams.get(CREW_ROLE_PARAM);
+  const rawPositions = searchParams.getAll(CREW_POSITION_PARAM).filter(Boolean);
+
+  return {
+    query: searchParams.get(CREW_QUERY_PARAM) ?? '',
+    roles: rawRole ? [...new Set(rawRole.split(',').filter(isUserRole))] : [],
+    positions: [...new Set(rawPositions)],
+    statuses: parseCrewStatuses(searchParams.get(CREW_STATUS_PARAM))
+  };
+}
+
+export function parseCrewTab(searchParams: Pick<URLSearchParams, 'get'>): CrewTab {
+  return searchParams.get(CREW_TAB_PARAM) === 'leave' ? 'leave' : 'people';
+}
+
+export function buildCrewHref(filters: CrewFilters, tab: CrewTab = 'people'): string {
+  const params = new URLSearchParams();
+
+  if (tab === 'leave') {
+    params.set(CREW_TAB_PARAM, tab);
+  }
+
+  if (filters.query.trim()) {
+    params.set(CREW_QUERY_PARAM, filters.query);
+  }
+
+  if (filters.roles.length > 0) {
+    params.set(CREW_ROLE_PARAM, filters.roles.join(','));
+  }
+
+  for (const position of filters.positions) {
+    if (position) {
+      params.append(CREW_POSITION_PARAM, position);
+    }
+  }
+
+  if (filters.statuses.length === 0) {
+    params.set(CREW_STATUS_PARAM, ALL_FILTER);
+  } else if (!isDefaultCrewStatuses(filters.statuses)) {
+    params.set(CREW_STATUS_PARAM, filters.statuses.join(','));
+  }
+
+  const search = params.toString();
+
+  return search ? `${ROUTES.CREW}?${search}` : ROUTES.CREW;
+}
+
+function parseCrewStatuses(raw: string | null): CrewStatus[] {
+  if (raw === null) {
+    return DEFAULT_CREW_FILTERS.statuses;
+  }
+
+  if (raw === ALL_FILTER) {
+    return [];
+  }
+
+  const statuses = [...new Set(raw.split(',').filter(isCrewStatus))];
+
+  return statuses.length > 0 ? statuses : DEFAULT_CREW_FILTERS.statuses;
+}
+
+function isDefaultCrewStatuses(statuses: CrewStatus[]): boolean {
+  return (
+    statuses.length === DEFAULT_CREW_FILTERS.statuses.length &&
+    statuses.every((value, index) => value === DEFAULT_CREW_FILTERS.statuses[index])
+  );
+}
+
+function isUserRole(value: string | null): value is UserRole {
+  return value === 'admin' || value === 'manager' || value === 'worker';
+}
+
+function isCrewStatus(value: string): value is CrewStatus {
+  return value === 'active' || value === 'pending' || value === 'blocked';
 }
 
 export function getPositions(members: CrewMember[]): string[] {
@@ -84,6 +161,13 @@ export function getManagerNames(member: Pick<CrewMember, 'managerIds'>, membersB
   });
 }
 
+export function getVisibleProjectSummary(projects: string[], maxVisible = MAX_VISIBLE_MEMBER_PROJECTS): VisibleProjectSummary {
+  const visible = projects.slice(0, maxVisible);
+  const hiddenCount = Math.max(0, projects.length - visible.length);
+
+  return { visible, hiddenCount };
+}
+
 // managers can't decide on their own leave (the database refuses it); admins can
 export function canReviewLeaveRequest(request: Pick<CrewLeaveRequest, 'memberId' | 'status'>, viewer: CrewViewer): boolean {
   return request.status === 'pending' && (viewer.role === 'admin' || (viewer.role === 'manager' && request.memberId !== viewer.id));
@@ -110,8 +194,26 @@ export function getTrackerReviewRange(now: Date): DateKeyRange {
   return { start: getPeriodRange(subMonths(now, 1), 'month').start, end: getPeriodRange(now, 'month').end };
 }
 
-export function getMemberProfileHref(memberId: string): string {
-  return `${ROUTES.PROFILE}/${encodeURIComponent(memberId)}`;
+export function getMemberProfileHref(memberId: string, backHref?: string): string {
+  const base = `${ROUTES.PROFILE}/${encodeURIComponent(memberId)}`;
+
+  if (!backHref || backHref === ROUTES.CREW) {
+    return base;
+  }
+
+  const params = new URLSearchParams({ [CREW_FROM_PARAM]: backHref });
+
+  return `${base}?${params.toString()}`;
+}
+
+export function getSafeCrewBackHref(raw: string | string[] | undefined): string {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+
+  if (!value || !value.startsWith(`${ROUTES.CREW}?`)) {
+    return ROUTES.CREW;
+  }
+
+  return value;
 }
 
 // Profile links come from user input, so only plain web URLs are rendered as links
@@ -137,9 +239,20 @@ export function computeMemberLeaveBalances(
   return computeLeaveBalances(allowances, requests, year);
 }
 
+const CREW_QUERY_PARAM = 'q';
+const CREW_ROLE_PARAM = 'role';
+const CREW_POSITION_PARAM = 'position';
+const CREW_STATUS_PARAM = 'status';
+const CREW_TAB_PARAM = 'tab';
+const CREW_FROM_PARAM = 'from';
+
+export type CrewTab = 'people' | 'leave';
+
+export const MAX_VISIBLE_MEMBER_PROJECTS = 2;
+
 export const ALL_FILTER = 'all';
 
-export const DEFAULT_CREW_FILTERS: CrewFilters = { query: '', role: ALL_FILTER, position: ALL_FILTER, status: 'active' };
+export const DEFAULT_CREW_FILTERS: CrewFilters = { query: '', roles: [], positions: [], statuses: ['active'] };
 
 const CREW_PERMISSIONS: Record<UserRole, CrewPermissions> = {
   admin: { canViewCrew: true, canInvite: true, canManageMembers: true, canReviewLeave: true, canReviewTime: true },
@@ -163,14 +276,19 @@ export interface CrewPermissions {
 
 export interface CrewFilters {
   query: string;
-  role: UserRole | typeof ALL_FILTER;
-  position: string;
-  status: CrewStatus | typeof ALL_FILTER;
+  roles: UserRole[];
+  positions: string[];
+  statuses: CrewStatus[];
 }
 
 export interface TeamTimeSummary {
   projects: Array<{ project: string; minutes: number }>;
   totalMinutes: number;
+}
+
+export interface VisibleProjectSummary {
+  visible: string[];
+  hiddenCount: number;
 }
 
 interface DisplayNameSource {

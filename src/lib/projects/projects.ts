@@ -45,8 +45,8 @@ export function filterProjects(projects: ProjectRecord[], filters: ProjectFilter
   const query = filters.query.trim().toLowerCase();
 
   return projects
-    .filter((project) => filters.status === ALL_FILTER || project.status === filters.status)
-    .filter((project) => filters.managerId === ALL_FILTER || project.managerId === filters.managerId)
+    .filter((project) => filters.statuses.length === 0 || filters.statuses.includes(project.status))
+    .filter((project) => filters.managerIds.length === 0 || (project.managerId !== null && filters.managerIds.includes(project.managerId)))
     .filter((project) => !query || `${project.name} ${project.description}`.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -123,18 +123,22 @@ export function getProjectChanges(values: ProjectUpdateValues, editableFields: P
   return changes;
 }
 
-export function buildProjectHref(projectId?: string, view?: ProjectView): string {
-  if (!projectId) {
-    return ROUTES.PROJECTS;
+export function buildProjectHref(projectId?: string, view?: ProjectView, filters?: ProjectFilters): string {
+  const params = new URLSearchParams();
+
+  if (projectId) {
+    params.set(PROJECT_PARAM, projectId);
+
+    if (view === 'edit') {
+      params.set(VIEW_PARAM, 'edit');
+    }
   }
 
-  const params = new URLSearchParams({ [PROJECT_PARAM]: projectId });
+  appendProjectFilterParams(params, filters);
 
-  if (view === 'edit') {
-    params.set(VIEW_PARAM, 'edit');
-  }
+  const search = params.toString();
 
-  return `${ROUTES.PROJECTS}?${params.toString()}`;
+  return search ? `${ROUTES.PROJECTS}?${search}` : ROUTES.PROJECTS;
 }
 
 export function parseProjectParams(searchParams: Pick<URLSearchParams, 'get'>): ProjectParams {
@@ -142,6 +146,61 @@ export function parseProjectParams(searchParams: Pick<URLSearchParams, 'get'>): 
     projectId: searchParams.get(PROJECT_PARAM),
     view: searchParams.get(VIEW_PARAM) === 'edit' ? 'edit' : 'details'
   };
+}
+
+export function parseProjectFilters(searchParams: Pick<URLSearchParams, 'get'>): ProjectFilters {
+  const rawManager = searchParams.get(MANAGER_PARAM);
+
+  return {
+    query: searchParams.get(QUERY_PARAM) ?? '',
+    statuses: parseProjectStatuses(searchParams.get(STATUS_PARAM)),
+    managerIds: rawManager ? [...new Set(rawManager.split(',').filter(Boolean))] : []
+  };
+}
+
+function appendProjectFilterParams(params: URLSearchParams, filters?: ProjectFilters) {
+  if (!filters) {
+    return;
+  }
+
+  if (filters.query.trim()) {
+    params.set(QUERY_PARAM, filters.query);
+  }
+
+  if (filters.statuses.length === 0) {
+    params.set(STATUS_PARAM, ALL_FILTER);
+  } else if (!isDefaultProjectStatuses(filters.statuses)) {
+    params.set(STATUS_PARAM, filters.statuses.join(','));
+  }
+
+  if (filters.managerIds.length > 0) {
+    params.set(MANAGER_PARAM, filters.managerIds.join(','));
+  }
+}
+
+function parseProjectStatuses(raw: string | null): ProjectStatus[] {
+  if (raw === null) {
+    return DEFAULT_PROJECT_FILTERS.statuses;
+  }
+
+  if (raw === ALL_FILTER) {
+    return [];
+  }
+
+  const statuses = [...new Set(raw.split(',').filter(isProjectStatus))];
+
+  return statuses.length > 0 ? statuses : DEFAULT_PROJECT_FILTERS.statuses;
+}
+
+function isDefaultProjectStatuses(statuses: ProjectStatus[]): boolean {
+  return (
+    statuses.length === DEFAULT_PROJECT_FILTERS.statuses.length &&
+    statuses.every((value, index) => value === DEFAULT_PROJECT_FILTERS.statuses[index])
+  );
+}
+
+function isProjectStatus(value: string): value is ProjectStatus {
+  return value === 'active' || value === 'archived';
 }
 
 // Paragraphs are separated by blank lines; lines starting with "-", "*" or "1." form lists
@@ -229,6 +288,9 @@ export function containsSecret(text: string): boolean {
 
 const PROJECT_PARAM = 'project';
 const VIEW_PARAM = 'view';
+const QUERY_PARAM = 'q';
+const STATUS_PARAM = 'status';
+const MANAGER_PARAM = 'manager';
 
 const BULLET_PATTERN = /^[-*•]\s+(.+)$/;
 const NUMBERED_PATTERN = /^\d+[.)]\s+(.+)$/;
@@ -264,7 +326,7 @@ const PROJECTS_PERMISSIONS: Record<UserRole, ProjectsPermissions> = {
 
 export const ALL_FILTER = 'all';
 
-export const DEFAULT_PROJECT_FILTERS: ProjectFilters = { query: '', status: 'active', managerId: ALL_FILTER };
+export const DEFAULT_PROJECT_FILTERS: ProjectFilters = { query: '', statuses: ['active'], managerIds: [] };
 
 export type ProjectField = 'name' | 'client' | 'description' | 'managerId' | 'status' | 'links';
 
@@ -295,12 +357,9 @@ export interface ProjectAccess {
 
 export interface ProjectFilters {
   query: string;
-  status: ProjectStatusFilter;
-  // a manager's user id, or ALL_FILTER
-  managerId: string;
+  statuses: ProjectStatus[];
+  managerIds: string[];
 }
-
-export type ProjectStatusFilter = ProjectStatus | typeof ALL_FILTER;
 
 export interface ManagerOption {
   value: string;

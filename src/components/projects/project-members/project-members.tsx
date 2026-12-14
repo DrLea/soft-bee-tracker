@@ -4,11 +4,11 @@ import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { ConfirmDialog } from '@components/common/confirm-dialog/confirm-dialog';
+import { MultiSelect } from '@components/common/form/multi-select';
 import { DetailsCard } from '@components/projects/details-card';
 import { Button } from '@ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@ui/dialog';
 import { Field, FieldDescription, FieldLabel } from '@ui/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui/select';
 import { getFullName } from '@/lib/crew/crew';
 import { formatText } from '@/lib/format/format-text';
 import { getOrderedMembers } from '@/lib/projects/projects';
@@ -34,8 +34,8 @@ export function ProjectMembers({ project, peopleById, canManage, addableMembers,
     setIsRemoveDialogOpen(false);
   }
 
-  function handleAdd(member: ProjectPerson) {
-    onAdd(project, member);
+  function handleAdd(selectedMembers: ProjectPerson[]) {
+    onAdd(project, selectedMembers);
   }
 
   return (
@@ -108,16 +108,22 @@ function MemberRow({ member, isResponsible, canRemove, onRemove }: MemberRowProp
 
 function AddMemberDialog({ projectName, candidates, onAdd }: AddMemberDialogProps) {
   const [open, setOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const options = candidates.map((member) => ({
-    value: member.id,
-    label: member.position ? `${getFullName(member)} · ${member.position}` : getFullName(member)
-  }));
-  const selected = candidates.find((member) => member.id === selectedId);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const options = candidates.map((member) => {
+    const fullName = getFullName(member);
+
+    return {
+      value: member.id,
+      label: member.position ? `${fullName} · ${member.position}` : fullName,
+      selectedLabel: fullName
+    };
+  });
+  const selectedIdSet = new Set(selectedIds);
+  const selectedMembers = candidates.filter((member) => selectedIdSet.has(member.id));
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
-    setSelectedId(null);
+    setSelectedIds([]);
   }
 
   function handleCancelClick() {
@@ -127,11 +133,14 @@ function AddMemberDialog({ projectName, candidates, onAdd }: AddMemberDialogProp
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (selected) {
-      onAdd(selected);
+    if (selectedMembers.length > 0) {
+      onAdd(selectedMembers);
       handleOpenChange(false);
     }
   }
+
+  const submitLabel =
+    selectedMembers.length > 1 ? formatText(content.addMember.submitMany, { count: selectedMembers.length }) : content.addMember.submit;
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -148,18 +157,15 @@ function AddMemberDialog({ projectName, candidates, onAdd }: AddMemberDialogProp
         <form className='grid gap-6' onSubmit={handleSubmit}>
           <Field>
             <FieldLabel htmlFor='addProjectMember'>{content.addMember.personLabel}</FieldLabel>
-            <Select<string> value={selectedId} onValueChange={setSelectedId} items={options} disabled={options.length === 0}>
-              <SelectTrigger id='addProjectMember' className='w-full'>
-                <SelectValue placeholder={content.addMember.personPlaceholder} />
-              </SelectTrigger>
-              <SelectContent>
-                {options.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <MultiSelect
+              id='addProjectMember'
+              value={selectedIds}
+              options={options}
+              placeholder={content.addMember.personPlaceholder}
+              placeholderMuted
+              disabled={options.length === 0}
+              onChange={setSelectedIds}
+            />
             <FieldDescription>{options.length === 0 ? content.addMember.nobodyLeft : content.addMember.scope}</FieldDescription>
           </Field>
 
@@ -167,8 +173,8 @@ function AddMemberDialog({ projectName, candidates, onAdd }: AddMemberDialogProp
             <Button type='button' variant='outline' onClick={handleCancelClick}>
               {content.addMember.cancel}
             </Button>
-            <Button type='submit' disabled={!selected}>
-              {content.addMember.submit}
+            <Button type='submit' disabled={selectedMembers.length === 0}>
+              {submitLabel}
             </Button>
           </DialogFooter>
         </form>
@@ -182,7 +188,7 @@ interface ProjectMembersProps {
   peopleById: Map<string, ProjectPerson>;
   canManage: boolean;
   addableMembers: ProjectPerson[];
-  onAdd: (project: ProjectRecord, member: ProjectPerson) => void;
+  onAdd: (project: ProjectRecord, members: ProjectPerson[]) => void;
   onRemove: (project: ProjectRecord, member: ProjectPerson) => void;
 }
 
@@ -196,5 +202,5 @@ interface MemberRowProps {
 interface AddMemberDialogProps {
   projectName: string;
   candidates: ProjectPerson[];
-  onAdd: (member: ProjectPerson) => void;
+  onAdd: (members: ProjectPerson[]) => void;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Tracker } from '@/lib/api/trackers/types';
-import { getPeriodRange, summarizeTrackersByProject } from '@/lib/tracker/tracker-summary';
+import { buildTrackerHref, getPeriodRange, parseTrackerParams, summarizeTrackersByProject } from '@/lib/tracker/tracker-summary';
+import { toDateKey } from '@/lib/tracker/tracker-days';
 
 function tracker(overrides: Partial<Tracker>): Tracker {
   return {
@@ -71,5 +72,30 @@ describe('summarizeTrackersByProject', () => {
     const summary = summarizeTrackersByProject([tracker({ status: 'rejected' })], { start: '2026-11-09', end: '2026-11-09' }, NOW);
 
     expect(summary).toEqual({ projects: [], totalMinutes: 0 });
+  });
+});
+
+describe('tracker URL params', () => {
+  it('omits default date and period from the URL', () => {
+    expect(buildTrackerHref({ date: NOW, period: 'day' }, NOW)).toBe('/tracker');
+  });
+
+  it('serializes and restores non-default date and period', () => {
+    const targetDate = new Date('2026-11-05T12:00:00');
+    const href = buildTrackerHref({ date: targetDate, period: 'week' }, NOW);
+
+    expect(href).toBe('/tracker?date=2026-11-05&period=week');
+
+    const parsed = parseTrackerParams(new URLSearchParams(href.split('?')[1]), NOW);
+
+    expect(toDateKey(parsed.date)).toBe('2026-11-05');
+    expect(parsed.period).toBe('week');
+  });
+
+  it('falls back to defaults for missing or invalid params', () => {
+    const parsed = parseTrackerParams(new URLSearchParams('date=2026-02-31&period=year'), NOW);
+
+    expect(toDateKey(parsed.date)).toBe(toDateKey(NOW));
+    expect(parsed.period).toBe('day');
   });
 });

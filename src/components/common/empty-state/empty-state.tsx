@@ -7,7 +7,7 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   return (
     <div
       className={cn(
-        'animate-in fade-in bg-grid flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-12 text-center duration-500',
+        'bg-grid flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-12 text-center',
         className
       )}
     >

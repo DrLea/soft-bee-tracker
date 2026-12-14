@@ -16,7 +16,7 @@ export function ErrorState({ error, title = content.errorState.title, onRetry, c
     <div
       role='alert'
       className={cn(
-        'animate-in fade-in border-destructive/30 bg-destructive/5 flex flex-col items-center justify-center gap-4 rounded-2xl border px-6 py-10 text-center duration-500',
+        'border-destructive/30 bg-destructive/5 flex flex-col items-center justify-center gap-4 rounded-2xl border px-6 py-10 text-center',
         className
       )}
     >

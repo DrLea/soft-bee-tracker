@@ -30,7 +30,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('animate-in fade-in duration-500', className)}>
+    <div className={className}>
       {renderMobileRow ? (
         <ul className='flex flex-col gap-3 md:hidden'>
           {rows.map((row) => (

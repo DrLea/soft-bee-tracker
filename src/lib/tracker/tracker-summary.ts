@@ -1,5 +1,6 @@
-import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
+import { endOfMonth, endOfWeek, isValid, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 
+import { ROUTES } from '@/constants';
 import type { Tracker } from '@/lib/api/trackers/types';
 import { getTrackerMinutes, toDateKey } from '@/lib/tracker/tracker-days';
 
@@ -43,7 +44,58 @@ export function summarizeTrackersByProject(trackers: Tracker[], range: DateKeyRa
   };
 }
 
+export function parseTrackerParams(searchParams: Pick<URLSearchParams, 'get'>, today: Date): TrackerViewParams {
+  const rawDate = searchParams.get(TRACKER_DATE_PARAM);
+  const rawPeriod = searchParams.get(TRACKER_PERIOD_PARAM);
+
+  return {
+    date: parseDateParam(rawDate) ?? today,
+    period: isSummaryPeriod(rawPeriod) ? rawPeriod : DEFAULT_SUMMARY_PERIOD
+  };
+}
+
+export function buildTrackerHref({ date, period }: TrackerViewParams, today: Date): string {
+  const params = new URLSearchParams();
+  const dateKey = toDateKey(date);
+
+  if (dateKey !== toDateKey(today)) {
+    params.set(TRACKER_DATE_PARAM, dateKey);
+  }
+
+  if (period !== DEFAULT_SUMMARY_PERIOD) {
+    params.set(TRACKER_PERIOD_PARAM, period);
+  }
+
+  const search = params.toString();
+
+  return search ? `${ROUTES.TRACKER}?${search}` : ROUTES.TRACKER;
+}
+
+function parseDateParam(raw: string | null): Date | null {
+  if (!raw || !DATE_KEY_PATTERN.test(raw)) {
+    return null;
+  }
+
+  const parsed = parseISO(raw);
+
+  return isValid(parsed) && toDateKey(parsed) === raw ? parsed : null;
+}
+
+function isSummaryPeriod(value: string | null): value is SummaryPeriod {
+  return value === 'day' || value === 'week' || value === 'month';
+}
+
+const TRACKER_DATE_PARAM = 'date';
+const TRACKER_PERIOD_PARAM = 'period';
+const DEFAULT_SUMMARY_PERIOD: SummaryPeriod = 'day';
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
 export type SummaryPeriod = 'day' | 'week' | 'month';
+
+export interface TrackerViewParams {
+  date: Date;
+  period: SummaryPeriod;
+}
 
 export interface DateKeyRange {
   start: string;

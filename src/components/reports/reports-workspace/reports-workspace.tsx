@@ -20,6 +20,7 @@ import {
   isSameFilters,
   type Report,
   type ReportFilters as ReportFiltersValue,
+  type ReportGroupBy,
   type ReportOptions
 } from '@/lib/reports/reports';
 import content from '../content.json';
@@ -37,12 +38,18 @@ export function ReportsWorkspace({ report, options, role, todayKey }: ReportsWor
     }
 
     startTransition(() => {
-      router.push(`${ROUTES.REPORTS}${buildReportSearch(filters)}`);
+      const href = isSameFilters(filters, defaults) ? ROUTES.REPORTS : `${ROUTES.REPORTS}${buildReportSearch(filters)}`;
+
+      router.push(href);
     });
   }
 
   function handleReset() {
     navigate(defaults);
+  }
+
+  function handleGroupByChange(groupBy: ReportGroupBy) {
+    navigate({ ...report.filters, groupBy });
   }
 
   // Exports use the applied report, the same object the table renders, so screen and files match.
@@ -77,7 +84,7 @@ export function ReportsWorkspace({ report, options, role, todayKey }: ReportsWor
             <ReportResultsSkeleton />
           </div>
         ) : (
-          <ReportResults report={report} canReset={!isDefaultReport} onReset={handleReset} />
+          <ReportResults report={report} canReset={!isDefaultReport} onReset={handleReset} onGroupByChange={handleGroupByChange} />
         )}
       </div>
 

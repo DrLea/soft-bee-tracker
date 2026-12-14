@@ -68,12 +68,13 @@
     },
     "members": {
       "title": "Members",
-      "add": "Add member",
+      "add": "Add members",
       "remove": "Remove",
       "removeLabel": "Remove {name} from the project",
       "responsible": "Responsible",
       "empty": "No members yet.",
       "added": "{name} added to {project}",
+      "addedMany": "{count} members added to {project}",
       "removed": "{name} removed from {project}",
       "removeDialog": {
         "title": "Remove {name} from {project}?",
@@ -107,14 +108,16 @@
     }
   },
   "addMember": {
-    "title": "Add member to {project}",
+    "title": "Add members to {project}",
     "description": "Members can log time to this project. Managers and admins can also edit it and manage its members. Their role in the system doesn't change.",
-    "personLabel": "Person",
-    "personPlaceholder": "Choose a person",
+    "personLabel": "People",
+    "personPlaceholder": "Choose people",
+    "selectedCount": "{first} +{count}",
     "scope": "Active people who aren't members yet.",
     "nobodyLeft": "Everyone available is already a member.",
     "cancel": "Cancel",
-    "submit": "Add member"
+    "submit": "Add member",
+    "submitMany": "Add {count} members"
   },
   "create": {
     "trigger": "New project",

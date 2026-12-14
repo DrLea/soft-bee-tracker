@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CrewLeaveRequest, CrewMember } from '@/lib/api/crew';
 import {
+  buildCrewHref,
   canReviewTracker,
   getTrackerReviewRange,
   computeMemberLeaveBalances,
@@ -12,8 +13,12 @@ import {
   getFullName,
   getMemberProfileHref,
   getPositions,
+  getSafeCrewBackHref,
   getVisibleLeaveRequests,
   getVisibleMembers,
+  getVisibleProjectSummary,
+  parseCrewFilters,
+  parseCrewTab,
   summarizeTeamTime,
   toSafeExternalUrl
 } from '@/lib/crew/crew';
@@ -109,16 +114,89 @@ describe('filterMembers', () => {
     expect(filterMembers(CREW, DEFAULT_CREW_FILTERS).map((item) => item.id)).toEqual(['m1']);
   });
 
+  it('shows all statuses when no status is selected', () => {
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: [] }).map((item) => item.id)).toEqual(['m1', 'm2', 'm3']);
+  });
+
+  it('matches users with any of the selected statuses', () => {
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: ['active', 'pending'] }).map((item) => item.id)).toEqual(['m1', 'm3']);
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: ['pending', 'blocked'] }).map((item) => item.id)).toEqual(['m2', 'm3']);
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: ['active', 'pending', 'blocked'] }).map((item) => item.id)).toEqual([
+      'm1',
+      'm2',
+      'm3'
+    ]);
+  });
+
   it('matches name or email case-insensitively', () => {
-    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, status: 'all', query: ' TARAS ' }).map((item) => item.id)).toEqual(['m2']);
-    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, status: 'all', query: 'iryna@' }).map((item) => item.id)).toEqual(['m1', 'm3']);
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: [], query: ' TARAS ' }).map((item) => item.id)).toEqual(['m2']);
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: [], query: 'iryna@' }).map((item) => item.id)).toEqual(['m1', 'm3']);
   });
 
   it('combines role, position and status filters', () => {
-    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, role: 'worker', status: 'blocked' }).map((item) => item.id)).toEqual(['m2']);
-    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, status: 'all', position: 'Project manager' }).map((item) => item.id)).toEqual([
-      'm3'
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, roles: ['worker'], statuses: ['blocked'] }).map((item) => item.id)).toEqual([
+      'm2'
     ]);
+    expect(
+      filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, roles: ['worker', 'manager'], statuses: ['active', 'pending'] }).map((item) => item.id)
+    ).toEqual(['m1', 'm3']);
+    expect(
+      filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: [], positions: ['Project manager', 'Backend engineer'] }).map(
+        (item) => item.id
+      )
+    ).toEqual(['m2', 'm3']);
+  });
+});
+
+describe('crew filter URL params', () => {
+  it('omits default filters from the URL', () => {
+    expect(buildCrewHref(DEFAULT_CREW_FILTERS)).toBe('/crew');
+    expect(buildCrewHref({ ...DEFAULT_CREW_FILTERS, query: '   ' })).toBe('/crew');
+  });
+
+  it('serializes active filters and restores them from query parameters', () => {
+    const filters = {
+      query: 'iryna',
+      roles: ['manager', 'worker'] as Array<'admin' | 'manager' | 'worker'>,
+      positions: ['Frontend engineer', 'Backend engineer'],
+      statuses: ['active', 'pending'] as Array<'active' | 'pending' | 'blocked'>
+    };
+    const href = buildCrewHref(filters);
+
+    expect(href).toBe('/crew?q=iryna&role=manager%2Cworker&position=Frontend+engineer&position=Backend+engineer&status=active%2Cpending');
+    expect(parseCrewFilters(new URLSearchParams(href.split('?')[1]))).toEqual(filters);
+  });
+
+  it('persists all-statuses selection and removes cleared filters from the URL', () => {
+    const allStatusesHref = buildCrewHref({ ...DEFAULT_CREW_FILTERS, statuses: [] });
+
+    expect(allStatusesHref).toBe('/crew?status=all');
+    expect(parseCrewFilters(new URLSearchParams(allStatusesHref.split('?')[1]))).toEqual({
+      ...DEFAULT_CREW_FILTERS,
+      statuses: []
+    });
+  });
+
+  it('falls back to defaults for missing or invalid params', () => {
+    expect(parseCrewFilters(new URLSearchParams(''))).toEqual(DEFAULT_CREW_FILTERS);
+    expect(parseCrewFilters(new URLSearchParams('role=unknown&status=invalid'))).toEqual(DEFAULT_CREW_FILTERS);
+    expect(parseCrewFilters(new URLSearchParams('status=pending,invalid,pending'))).toEqual({
+      ...DEFAULT_CREW_FILTERS,
+      statuses: ['pending']
+    });
+  });
+
+  it('persists the leave tab and preserves crew filter back links safely', () => {
+    expect(buildCrewHref(DEFAULT_CREW_FILTERS, 'people')).toBe('/crew');
+    expect(buildCrewHref(DEFAULT_CREW_FILTERS, 'leave')).toBe('/crew?tab=leave');
+    expect(parseCrewTab(new URLSearchParams('tab=leave'))).toBe('leave');
+    expect(parseCrewTab(new URLSearchParams('tab=other'))).toBe('people');
+
+    expect(getMemberProfileHref('u3', '/crew')).toBe('/profile/u3');
+    expect(getMemberProfileHref('u3', '/crew?role=manager')).toBe('/profile/u3?from=%2Fcrew%3Frole%3Dmanager');
+    expect(getSafeCrewBackHref('/crew?role=manager')).toBe('/crew?role=manager');
+    expect(getSafeCrewBackHref('https://evil.example/crew?role=manager')).toBe('/crew');
+    expect(getSafeCrewBackHref(undefined)).toBe('/crew');
   });
 });
 
@@ -129,6 +207,21 @@ describe('getPositions', () => {
 
   it('skips people without a position', () => {
     expect(getPositions([member({ id: 'm5', position: null })])).toEqual([]);
+  });
+});
+
+describe('getVisibleProjectSummary', () => {
+  it('shows up to two project names with no overflow count when two or fewer exist', () => {
+    expect(getVisibleProjectSummary([])).toEqual({ visible: [], hiddenCount: 0 });
+    expect(getVisibleProjectSummary(['Atlas'])).toEqual({ visible: ['Atlas'], hiddenCount: 0 });
+    expect(getVisibleProjectSummary(['Atlas', 'Helios'])).toEqual({ visible: ['Atlas', 'Helios'], hiddenCount: 0 });
+  });
+
+  it('caps visible project names at two and reports the remaining count', () => {
+    expect(getVisibleProjectSummary(['Atlas', 'Helios', 'Nova', 'Orion'])).toEqual({
+      visible: ['Atlas', 'Helios'],
+      hiddenCount: 2
+    });
   });
 });
 

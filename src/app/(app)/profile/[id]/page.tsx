@@ -6,11 +6,12 @@ import { MemberProfile } from '@components/crew/member-profile/member-profile';
 import { ROUTES } from '@/constants';
 import { requireRouteAccess } from '@/lib/api/auth/server';
 import { canViewCrewMember } from '@/lib/api/crew/server';
-import { getCrewPermissions } from '@/lib/crew/crew';
+import { getCrewPermissions, getSafeCrewBackHref } from '@/lib/crew/crew';
 import content from './content.json';
 
-export default async function MemberProfilePage({ params }: MemberProfilePageProps) {
+export default async function MemberProfilePage({ params, searchParams }: MemberProfilePageProps) {
   const { id } = await params;
+  const backHref = getSafeCrewBackHref((await searchParams).from);
   // dynamic route: the guard gets the real path so login sends the user back here
   const profile = await requireRouteAccess(`${ROUTES.PROFILE}/${encodeURIComponent(id)}`);
 
@@ -32,7 +33,7 @@ export default async function MemberProfilePage({ params }: MemberProfilePagePro
   return (
     <div className='flex flex-col gap-6'>
       <Link
-        href={ROUTES.CREW}
+        href={backHref}
         className='text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex w-fit items-center gap-1.5 rounded-md text-sm outline-none focus-visible:ring-3'
       >
         <ArrowLeftIcon className='size-4' />
@@ -52,4 +53,5 @@ export default async function MemberProfilePage({ params }: MemberProfilePagePro
 
 interface MemberProfilePageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 }

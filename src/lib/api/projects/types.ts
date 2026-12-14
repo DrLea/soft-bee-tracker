@@ -76,3 +76,8 @@ export interface ProjectMemberInput {
   projectId: string;
   userId: string;
 }
+
+export interface AddProjectMembersInput {
+  projectId: string;
+  userIds: string[];
+}

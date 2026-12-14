@@ -28,13 +28,17 @@
     "positionLabel": "Position",
     "allPositions": "All positions",
     "statusLabel": "Status",
-    "allStatuses": "All statuses"
+    "allStatuses": "All statuses",
+    "selectedCount": "{first} +{count}"
   },
   "people": {
     "count": "{count} people",
     "emptyTitle": "No one matches",
     "emptyDescription": "Try another name or clear the filters.",
     "noProjects": "No active projects",
+    "moreProjects": "+{count}",
+    "moreProjectsLabel": "Show all {total} active projects ({count} more)",
+    "allProjectsTitle": "Active projects ({count})",
     "managerLabel": "Manager",
     "noManager": "No manager",
     "open": "Open",

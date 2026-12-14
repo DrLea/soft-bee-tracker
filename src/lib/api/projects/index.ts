@@ -1,10 +1,12 @@
 export {
   addProjectMember,
+  addProjectMembers,
   createProject,
   removeProjectMember,
   updateProject,
   updateProjectStatus,
   useAddProjectMember,
+  useAddProjectMembers,
   useCreateProject,
   useRemoveProjectMember,
   useUpdateProject,
@@ -23,6 +25,7 @@ export {
   useUserProjects
 } from './queries';
 export type {
+  AddProjectMembersInput,
   CreatedProject,
   CreateProjectInput,
   MemberProject,

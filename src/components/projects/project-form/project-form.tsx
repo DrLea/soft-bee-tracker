@@ -26,7 +26,14 @@ import schemaContent from '@/lib/schemas/content.json';
 import { cn } from '@/lib/utils';
 import content from '../content.json';
 
-export function ProjectForm({ project, editableFields, managerCandidates, isNameTaken, onSave }: ProjectFormProps) {
+export function ProjectForm({
+  project,
+  editableFields,
+  managerCandidates,
+  detailsHref: detailsHrefProp,
+  isNameTaken,
+  onSave
+}: ProjectFormProps) {
   const [baseUpdatedAt, setBaseUpdatedAt] = useState(project.updatedAt);
   const [hasConflict, setHasConflict] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -46,7 +53,7 @@ export function ProjectForm({ project, editableFields, managerCandidates, isName
   const { isLeavePending, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty);
 
   const canEdit = (field: ProjectField) => editableFields.includes(field);
-  const detailsHref = buildProjectHref(project.id);
+  const detailsHref = detailsHrefProp ?? buildProjectHref(project.id);
   const isArchiving = project.status === 'active' && statusField.value === 'archived';
 
   async function handleProjectSubmit(values: ProjectFormValues) {
@@ -467,6 +474,7 @@ interface ProjectFormProps {
   project: ProjectRecord;
   editableFields: ProjectField[];
   managerCandidates: ProjectPerson[];
+  detailsHref?: string;
   isNameTaken: (name: string, exceptId?: string) => boolean;
   onSave: (project: ProjectRecord, values: ProjectUpdateValues, baseUpdatedAt: string) => Promise<ProjectSubmitOutcome>;
 }
