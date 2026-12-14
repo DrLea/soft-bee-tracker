@@ -14,7 +14,7 @@ import { cn, getUserAvatarFallback } from '@/lib/utils';
 import type { CrewMember } from '@/lib/api/crew';
 import content from '../content.json';
 
-export function CrewMemberCard({ member, managerNames, backHref, canManage, onAction }: CrewMemberCardProps) {
+export function CrewMemberCard({ member, managerNames, backHref, canManage, hasActionsColumn = canManage, onAction }: CrewMemberCardProps) {
   const name = getFullName(member);
   const profileHref = getMemberProfileHref(member.id, backHref);
 
@@ -22,7 +22,9 @@ export function CrewMemberCard({ member, managerNames, backHref, canManage, onAc
     <li
       className={cn(
         'bg-card hover:border-foreground/20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-2xl border p-4 transition-colors sm:px-5',
-        'lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto_auto] lg:items-center lg:gap-x-4'
+        hasActionsColumn
+          ? 'lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto_2.25rem] lg:items-center lg:gap-x-4'
+          : 'lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto] lg:items-center lg:gap-x-4'
       )}
     >
       <Link
@@ -52,7 +54,9 @@ export function CrewMemberCard({ member, managerNames, backHref, canManage, onAc
       </div>
 
       <div className='col-span-2 row-start-3 flex shrink-0 items-center justify-between gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1'>
-        <MemberStatusBadge status={member.status} />
+        <span className='flex lg:w-18 lg:justify-end'>
+          <MemberStatusBadge status={member.status} />
+        </span>
         <Button
           variant='outline'
           aria-label={formatText(content.people.openLabel, { name })}
@@ -161,6 +165,7 @@ interface CrewMemberCardProps {
   managerNames: string[];
   backHref?: string;
   canManage: boolean;
+  hasActionsColumn?: boolean;
   onAction: MemberActionHandler;
 }
 

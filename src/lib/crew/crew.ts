@@ -28,22 +28,22 @@ export function filterMembers(members: CrewMember[], filters: CrewFilters): Crew
 
   return members.filter((member) => {
     const matchesQuery = !query || `${member.firstName} ${member.lastName} ${member.email}`.toLowerCase().includes(query);
-    const matchesRole = filters.role === ALL_FILTER || member.role === filters.role;
-    const matchesPosition = filters.position === ALL_FILTER || member.position === filters.position;
+    const matchesRole = filters.roles.length === 0 || filters.roles.includes(member.role);
+    const matchesPosition = filters.positions.length === 0 || (member.position !== null && filters.positions.includes(member.position));
     const matchesStatus = filters.statuses.length === 0 || filters.statuses.includes(member.status);
 
     return matchesQuery && matchesRole && matchesPosition && matchesStatus;
   });
 }
 
-export function parseCrewFilters(searchParams: Pick<URLSearchParams, 'get'>): CrewFilters {
+export function parseCrewFilters(searchParams: Pick<URLSearchParams, 'get' | 'getAll'>): CrewFilters {
   const rawRole = searchParams.get(CREW_ROLE_PARAM);
-  const rawPosition = searchParams.get(CREW_POSITION_PARAM);
+  const rawPositions = searchParams.getAll(CREW_POSITION_PARAM).filter(Boolean);
 
   return {
     query: searchParams.get(CREW_QUERY_PARAM) ?? '',
-    role: isUserRole(rawRole) ? rawRole : ALL_FILTER,
-    position: rawPosition || ALL_FILTER,
+    roles: rawRole ? [...new Set(rawRole.split(',').filter(isUserRole))] : [],
+    positions: [...new Set(rawPositions)],
     statuses: parseCrewStatuses(searchParams.get(CREW_STATUS_PARAM))
   };
 }
@@ -63,12 +63,14 @@ export function buildCrewHref(filters: CrewFilters, tab: CrewTab = 'people'): st
     params.set(CREW_QUERY_PARAM, filters.query);
   }
 
-  if (filters.role !== ALL_FILTER) {
-    params.set(CREW_ROLE_PARAM, filters.role);
+  if (filters.roles.length > 0) {
+    params.set(CREW_ROLE_PARAM, filters.roles.join(','));
   }
 
-  if (filters.position && filters.position !== ALL_FILTER) {
-    params.set(CREW_POSITION_PARAM, filters.position);
+  for (const position of filters.positions) {
+    if (position) {
+      params.append(CREW_POSITION_PARAM, position);
+    }
   }
 
   if (filters.statuses.length === 0) {
@@ -250,7 +252,7 @@ export const MAX_VISIBLE_MEMBER_PROJECTS = 2;
 
 export const ALL_FILTER = 'all';
 
-export const DEFAULT_CREW_FILTERS: CrewFilters = { query: '', role: ALL_FILTER, position: ALL_FILTER, statuses: ['active'] };
+export const DEFAULT_CREW_FILTERS: CrewFilters = { query: '', roles: [], positions: [], statuses: ['active'] };
 
 const CREW_PERMISSIONS: Record<UserRole, CrewPermissions> = {
   admin: { canViewCrew: true, canInvite: true, canManageMembers: true, canReviewLeave: true, canReviewTime: true },
@@ -274,8 +276,8 @@ export interface CrewPermissions {
 
 export interface CrewFilters {
   query: string;
-  role: UserRole | typeof ALL_FILTER;
-  position: string;
+  roles: UserRole[];
+  positions: string[];
   statuses: CrewStatus[];
 }
 

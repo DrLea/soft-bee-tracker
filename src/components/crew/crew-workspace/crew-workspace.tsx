@@ -191,6 +191,7 @@ function CrewWorkspaceContent({ crew, viewer }: CrewWorkspaceContentProps) {
                   backHref={currentCrewHref}
                   // admins manage others; their own role and access are off limits (rls agrees)
                   canManage={permissions.canManageMembers && member.id !== viewer.id}
+                  hasActionsColumn={permissions.canManageMembers}
                   onAction={handleMemberAction}
                 />
               ))}

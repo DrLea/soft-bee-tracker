@@ -45,8 +45,8 @@ export function filterProjects(projects: ProjectRecord[], filters: ProjectFilter
   const query = filters.query.trim().toLowerCase();
 
   return projects
-    .filter((project) => filters.status === ALL_FILTER || project.status === filters.status)
-    .filter((project) => filters.managerId === ALL_FILTER || project.managerId === filters.managerId)
+    .filter((project) => filters.statuses.length === 0 || filters.statuses.includes(project.status))
+    .filter((project) => filters.managerIds.length === 0 || (project.managerId !== null && filters.managerIds.includes(project.managerId)))
     .filter((project) => !query || `${project.name} ${project.description}`.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -149,12 +149,12 @@ export function parseProjectParams(searchParams: Pick<URLSearchParams, 'get'>): 
 }
 
 export function parseProjectFilters(searchParams: Pick<URLSearchParams, 'get'>): ProjectFilters {
-  const rawStatus = searchParams.get(STATUS_PARAM);
+  const rawManager = searchParams.get(MANAGER_PARAM);
 
   return {
     query: searchParams.get(QUERY_PARAM) ?? '',
-    status: isProjectStatusFilter(rawStatus) ? rawStatus : DEFAULT_PROJECT_FILTERS.status,
-    managerId: searchParams.get(MANAGER_PARAM) || ALL_FILTER
+    statuses: parseProjectStatuses(searchParams.get(STATUS_PARAM)),
+    managerIds: rawManager ? [...new Set(rawManager.split(',').filter(Boolean))] : []
   };
 }
 
@@ -167,17 +167,40 @@ function appendProjectFilterParams(params: URLSearchParams, filters?: ProjectFil
     params.set(QUERY_PARAM, filters.query);
   }
 
-  if (filters.status !== DEFAULT_PROJECT_FILTERS.status) {
-    params.set(STATUS_PARAM, filters.status);
+  if (filters.statuses.length === 0) {
+    params.set(STATUS_PARAM, ALL_FILTER);
+  } else if (!isDefaultProjectStatuses(filters.statuses)) {
+    params.set(STATUS_PARAM, filters.statuses.join(','));
   }
 
-  if (filters.managerId && filters.managerId !== ALL_FILTER) {
-    params.set(MANAGER_PARAM, filters.managerId);
+  if (filters.managerIds.length > 0) {
+    params.set(MANAGER_PARAM, filters.managerIds.join(','));
   }
 }
 
-function isProjectStatusFilter(value: string | null): value is ProjectStatusFilter {
-  return value === 'active' || value === 'archived' || value === ALL_FILTER;
+function parseProjectStatuses(raw: string | null): ProjectStatus[] {
+  if (raw === null) {
+    return DEFAULT_PROJECT_FILTERS.statuses;
+  }
+
+  if (raw === ALL_FILTER) {
+    return [];
+  }
+
+  const statuses = [...new Set(raw.split(',').filter(isProjectStatus))];
+
+  return statuses.length > 0 ? statuses : DEFAULT_PROJECT_FILTERS.statuses;
+}
+
+function isDefaultProjectStatuses(statuses: ProjectStatus[]): boolean {
+  return (
+    statuses.length === DEFAULT_PROJECT_FILTERS.statuses.length &&
+    statuses.every((value, index) => value === DEFAULT_PROJECT_FILTERS.statuses[index])
+  );
+}
+
+function isProjectStatus(value: string): value is ProjectStatus {
+  return value === 'active' || value === 'archived';
 }
 
 // Paragraphs are separated by blank lines; lines starting with "-", "*" or "1." form lists
@@ -303,7 +326,7 @@ const PROJECTS_PERMISSIONS: Record<UserRole, ProjectsPermissions> = {
 
 export const ALL_FILTER = 'all';
 
-export const DEFAULT_PROJECT_FILTERS: ProjectFilters = { query: '', status: 'active', managerId: ALL_FILTER };
+export const DEFAULT_PROJECT_FILTERS: ProjectFilters = { query: '', statuses: ['active'], managerIds: [] };
 
 export type ProjectField = 'name' | 'client' | 'description' | 'managerId' | 'status' | 'links';
 
@@ -334,12 +357,9 @@ export interface ProjectAccess {
 
 export interface ProjectFilters {
   query: string;
-  status: ProjectStatusFilter;
-  // a manager's user id, or ALL_FILTER
-  managerId: string;
+  statuses: ProjectStatus[];
+  managerIds: string[];
 }
-
-export type ProjectStatusFilter = ProjectStatus | typeof ALL_FILTER;
 
 export interface ManagerOption {
   value: string;

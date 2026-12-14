@@ -6,46 +6,34 @@ import type { ReactNode } from 'react';
 
 import { EmptyState } from '@components/common/empty-state/empty-state';
 import { IconInput } from '@components/common/form/icon-input';
+import { MultiSelect, type MultiSelectOption } from '@components/common/form/multi-select';
 import { PageHeader } from '@components/common/page-header/page-header';
 import { ProjectStatusBadge } from '@components/projects/project-status-badge';
 import { Button } from '@ui/button';
 import { Field, FieldLabel } from '@ui/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui/select';
 import type { UserRole } from '@/lib/api/auth';
-import type { ProjectRecord } from '@/lib/api/projects';
+import type { ProjectRecord, ProjectStatus } from '@/lib/api/projects';
 import type { ProjectPerson } from '@/lib/api/users';
 import { formatText } from '@/lib/format/format-text';
 import { getFullName } from '@/lib/crew/crew';
-import {
-  ALL_FILTER,
-  buildProjectHref,
-  filterProjects,
-  getDescriptionSummary,
-  getManagerOptions,
-  type ProjectFilters,
-  type ProjectStatusFilter
-} from '@/lib/projects/projects';
+import { buildProjectHref, filterProjects, getDescriptionSummary, getManagerOptions, type ProjectFilters } from '@/lib/projects/projects';
 import { cn } from '@/lib/utils';
 import content from '../content.json';
 
 export function ProjectList({ projects, filters, role, peopleById, createAction, onFiltersChange }: ProjectListProps) {
   const filteredProjects = filterProjects(projects, filters);
-  const managerOptions = [{ value: ALL_FILTER, label: content.list.managerAll }, ...getManagerOptions(projects, peopleById)];
+  const managerOptions = getManagerOptions(projects, peopleById);
 
   function handleQueryChange(event: React.ChangeEvent<HTMLInputElement>) {
     onFiltersChange({ ...filters, query: event.target.value });
   }
 
-  function handleStatusChange(value: ProjectStatusFilter | null) {
-    if (value) {
-      onFiltersChange({ ...filters, status: value });
-    }
+  function handleStatusesChange(statuses: ProjectStatus[]) {
+    onFiltersChange({ ...filters, statuses });
   }
 
-  function handleManagerChange(value: string | null) {
-    if (value) {
-      onFiltersChange({ ...filters, managerId: value });
-    }
+  function handleManagersChange(managerIds: string[]) {
+    onFiltersChange({ ...filters, managerIds });
   }
 
   return (
@@ -67,33 +55,25 @@ export function ProjectList({ projects, filters, role, peopleById, createAction,
           </Field>
           <Field>
             <FieldLabel htmlFor='projectStatus'>{content.list.statusLabel}</FieldLabel>
-            <Select<ProjectStatusFilter> value={filters.status} onValueChange={handleStatusChange} items={STATUS_OPTIONS}>
-              <SelectTrigger id='projectStatus' className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {STATUS_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <MultiSelect
+              id='projectStatus'
+              value={filters.statuses}
+              options={STATUS_OPTIONS}
+              placeholder={content.list.statusAll}
+              treatAllAsEmpty
+              onChange={handleStatusesChange}
+            />
           </Field>
           <Field>
             <FieldLabel htmlFor='projectManager'>{content.list.managerFilterLabel}</FieldLabel>
-            <Select<string> value={filters.managerId} onValueChange={handleManagerChange} items={managerOptions}>
-              <SelectTrigger id='projectManager' className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {managerOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <MultiSelect
+              id='projectManager'
+              value={filters.managerIds}
+              options={managerOptions}
+              placeholder={content.list.managerAll}
+              disabled={managerOptions.length === 0}
+              onChange={handleManagersChange}
+            />
           </Field>
         </div>
 
@@ -158,10 +138,9 @@ function ProjectListEmpty({ hasAnyProjects, role }: ProjectListEmptyProps) {
   return <EmptyState icon={FolderKanbanIcon} title={copy.title} description={copy.description} />;
 }
 
-const STATUS_OPTIONS: Array<{ value: ProjectStatusFilter; label: string }> = [
+const STATUS_OPTIONS: Array<MultiSelectOption<ProjectStatus>> = [
   { value: 'active', label: content.status.active },
-  { value: 'archived', label: content.status.archived },
-  { value: ALL_FILTER, label: content.list.statusAll }
+  { value: 'archived', label: content.status.archived }
 ];
 
 interface ProjectListProps {
