@@ -11,6 +11,11 @@
     "generatedAt": "Generated at"
   },
   "columns": {
+    "period": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
     "person": "Person",
     "project": "Project",
     "time": "Time",

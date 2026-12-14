@@ -5,10 +5,21 @@
     "updating": "Updating the report…",
     "timeZoneNote": "Dates in {zone}",
     "columns": {
+      "period": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month"
+      },
       "person": "Person",
       "project": "Project",
       "time": "Time",
       "absence": "Absence"
+    },
+    "groupBy": {
+      "label": "Group report by",
+      "day": "Days",
+      "week": "Weeks",
+      "month": "Months"
     },
     "none": "—",
     "total": "Total",

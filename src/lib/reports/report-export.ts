@@ -24,18 +24,20 @@ export function buildReportFileName(report: Report, extension: ReportExportForma
 }
 
 export function buildReportCsv(report: Report, meta: ReportExportMeta): string {
-  const { showAbsence } = report.filters;
-  const header = [content.columns.person, content.columns.project, content.columns.time];
+  const { showAbsence, groupBy } = report.filters;
+  const header = [content.columns.person, content.columns.project, content.columns.period[groupBy], content.columns.time];
   const absenceHeader = [content.columns.absenceDays, content.columns.vacationDays, content.columns.sickDays];
   const rows = report.rows.map((row) => [
     row.memberName,
     row.projectName ?? '',
+    row.periodLabel,
     formatClock(row.minutes),
     ...(showAbsence ? toAbsenceCells(row) : [])
   ]);
   const { absence } = report.totals;
   const totalRow = [
     content.total,
+    '',
     '',
     formatClock(report.totals.minutes),
     ...(showAbsence ? [String(absence.days), String(absence.vacationDays), String(absence.sickDays)] : [])
@@ -48,8 +50,15 @@ export function buildReportCsv(report: Report, meta: ReportExportMeta): string {
 }
 
 export function buildReportPdf(report: Report, meta: ReportExportMeta): string {
-  const { showAbsence } = report.filters;
-  const columns = showAbsence ? PDF_COLUMNS : PDF_COLUMNS.slice(0, 3);
+  const { showAbsence, groupBy } = report.filters;
+  const allColumns = [
+    { label: content.columns.person, x: 48, maxChars: 20 },
+    { label: content.columns.project, x: 170, maxChars: 22 },
+    { label: content.columns.period[groupBy], x: 300, maxChars: 18 },
+    { label: content.columns.time, x: 410, maxChars: 10 },
+    { label: content.columns.absenceDays, x: 472, maxChars: 12 }
+  ];
+  const columns = showAbsence ? allColumns : allColumns.slice(0, 4);
   const header = columns.map((column) => column.label);
   const pages: PdfText[][] = [];
   let page: PdfText[] = [];
@@ -96,6 +105,7 @@ export function buildReportPdf(report: Report, meta: ReportExportMeta): string {
       [
         row.memberName,
         row.projectName ?? content.noProject,
+        row.periodLabel,
         row.minutes > 0 ? formatClock(row.minutes) : content.noProject,
         row.absence ? formatDays(row.absence.days) : ''
       ],
@@ -105,7 +115,7 @@ export function buildReportPdf(report: Report, meta: ReportExportMeta): string {
 
   ensureSpace(PDF_ROW_HEIGHT + 4);
   y -= 4;
-  writeRow([content.total, '', formatClock(report.totals.minutes), formatDays(report.totals.absence.days)], true);
+  writeRow([content.total, '', '', formatClock(report.totals.minutes), formatDays(report.totals.absence.days)], true);
   pages.push(page);
 
   return renderPdf(pages);
@@ -189,13 +199,6 @@ function toPdfString(value: string): string {
 const PDF_PAGE = { width: 595, height: 842, margin: 48 };
 
 const PDF_ROW_HEIGHT = 16;
-
-const PDF_COLUMNS = [
-  { label: content.columns.person, x: 48, maxChars: 26 },
-  { label: content.columns.project, x: 210, maxChars: 30 },
-  { label: content.columns.time, x: 390, maxChars: 10 },
-  { label: content.columns.absenceDays, x: 460, maxChars: 14 }
-];
 
 export type ReportExportFormat = 'csv' | 'pdf';
 
