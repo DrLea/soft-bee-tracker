@@ -53,12 +53,14 @@ export function findPeriodPreset(range: ReportRange, todayKey: string): ReportPe
 export function parseReportFilters(searchParams: ReportSearchParams, todayKey: string): ReportFilters {
   const period = firstValue(searchParams.period);
   const range = parseRange(firstValue(searchParams.from), firstValue(searchParams.to));
+  const rawGroupBy = firstValue(searchParams.group);
 
   return {
     ...(range ?? resolvePeriodPreset(isReportPeriod(period) ? period : DEFAULT_PERIOD, todayKey)),
     projectIds: parseIds(firstValue(searchParams.projects)),
     memberIds: parseIds(firstValue(searchParams.members)),
-    showAbsence: firstValue(searchParams.absence) !== '0'
+    showAbsence: firstValue(searchParams.absence) !== '0',
+    groupBy: isReportGroupBy(rawGroupBy) ? rawGroupBy : DEFAULT_GROUP_BY
   };
 }
 
@@ -75,6 +77,10 @@ export function buildReportSearch(filters: ReportFilters): string {
 
   if (!filters.showAbsence) {
     params.set('absence', '0');
+  }
+
+  if (filters.groupBy !== DEFAULT_GROUP_BY) {
+    params.set('group', filters.groupBy);
   }
 
   return `?${params.toString()}`;
@@ -165,17 +171,17 @@ export function buildReport(data: ReportData, requested: ReportFilters, viewer: 
   );
 
   // toggling absences never touches the worked-time entries above
-  const absenceByMember = filters.showAbsence
+  const absenceByBucket = filters.showAbsence
     ? sumAbsences(data, filters, scope, selectedMembers, selectedProjects)
-    : new Map<string, ReportAbsenceSummary>();
-  const rows = buildRows(entries, absenceByMember, data);
+    : new Map<string, BucketAbsence>();
+  const rows = buildRows(entries, absenceByBucket, data, filters);
 
   return {
     filters,
     rows,
     totals: {
       minutes: entries.reduce((sum, entry) => sum + entry.minutes, 0),
-      absence: sumAbsenceTotals([...absenceByMember.values()])
+      absence: sumAbsenceTotals([...absenceByBucket.values()].map((item) => item.summary))
     }
   };
 }
@@ -216,7 +222,7 @@ export function formatPeriodShort({ from, to }: ReportRange): string {
 }
 
 export function getDefaultFilters(todayKey: string): ReportFilters {
-  return { ...resolvePeriodPreset(DEFAULT_PERIOD, todayKey), projectIds: [], memberIds: [], showAbsence: true };
+  return { ...resolvePeriodPreset(DEFAULT_PERIOD, todayKey), projectIds: [], memberIds: [], showAbsence: true, groupBy: DEFAULT_GROUP_BY };
 }
 
 export function isValidRange({ from, to }: ReportRange): boolean {
@@ -243,12 +249,12 @@ function sumAbsences(
   scope: ReportScope,
   selectedMembers: Set<string> | null,
   selectedProjects: Set<string> | null
-): Map<string, ReportAbsenceSummary> {
+): Map<string, BucketAbsence> {
   // with a project filter, only people on those projects are relevant
   const projectMembers = selectedProjects
     ? new Set(data.projects.filter((project) => selectedProjects.has(project.id)).flatMap((project) => project.memberIds))
     : null;
-  const totals = new Map<string, ReportAbsenceSummary>();
+  const totals = new Map<string, BucketAbsence>();
 
   for (const absence of data.absences) {
     const isVisible =
@@ -260,15 +266,20 @@ function sumAbsences(
       continue;
     }
 
-    const days = getLeaveWorkingDays(absence.startDate, absence.endDate).filter((day) => day >= filters.from && day <= filters.to).length;
+    const days = getLeaveWorkingDays(absence.startDate, absence.endDate).filter((day) => day >= filters.from && day <= filters.to);
 
-    if (days === 0) {
-      continue;
+    for (const day of days) {
+      const bucket = getPeriodBucket(day, filters.groupBy, filters);
+      const key = `${bucket.key}:${absence.memberId}`;
+      const current = totals.get(key) ?? {
+        periodKey: bucket.key,
+        periodLabel: bucket.label,
+        memberId: absence.memberId,
+        summary: { days: 0, vacationDays: 0, sickDays: 0 }
+      };
+
+      totals.set(key, { ...current, summary: addAbsenceDays(current.summary, absence.leaveType, 1) });
     }
-
-    const current = totals.get(absence.memberId) ?? { days: 0, vacationDays: 0, sickDays: 0 };
-
-    totals.set(absence.memberId, addAbsenceDays(current, absence.leaveType, days));
   }
 
   return totals;
@@ -293,22 +304,36 @@ function sumAbsenceTotals(summaries: ReportAbsenceSummary[]): ReportAbsenceSumma
   );
 }
 
-// One row per person and project. A person's absence sits on their first row only,
-// so the absence column adds up to the total; people with only absence get a row of their own.
-function buildRows(entries: ReportTimeEntry[], absenceByMember: Map<string, ReportAbsenceSummary>, data: ReportData): ReportRow[] {
+// One row per period bucket (day/week/month), person and project. A person's absence sits on
+// their first row in that period only, so the absence column adds up cleanly to the total.
+function buildRows(
+  entries: ReportTimeEntry[],
+  absenceByBucket: Map<string, BucketAbsence>,
+  data: ReportData,
+  filters: ReportFilters
+): ReportRow[] {
   const peopleById = new Map(data.people.map((person) => [person.id, person]));
   const projectsById = new Map(data.projects.map((project) => [project.id, project]));
-  const minutesByKey = new Map<string, Pick<ReportTimeEntry, 'memberId' | 'projectId' | 'minutes'>>();
+  const minutesByKey = new Map<string, { periodKey: string; periodLabel: string; memberId: string; projectId: string; minutes: number }>();
 
   for (const entry of entries) {
-    const key = `${entry.memberId}:${entry.projectId}`;
+    const bucket = getPeriodBucket(entry.date, filters.groupBy, filters);
+    const key = `${bucket.key}:${entry.memberId}:${entry.projectId}`;
     const current = minutesByKey.get(key);
 
-    minutesByKey.set(key, { memberId: entry.memberId, projectId: entry.projectId, minutes: (current?.minutes ?? 0) + entry.minutes });
+    minutesByKey.set(key, {
+      periodKey: bucket.key,
+      periodLabel: bucket.label,
+      memberId: entry.memberId,
+      projectId: entry.projectId,
+      minutes: (current?.minutes ?? 0) + entry.minutes
+    });
   }
 
   const timeRows = [...minutesByKey.values()].map((item) => ({
-    id: `${item.memberId}:${item.projectId}`,
+    id: `${item.periodKey}:${item.memberId}:${item.projectId}`,
+    periodKey: item.periodKey,
+    periodLabel: item.periodLabel,
     memberId: item.memberId,
     memberName: getMemberName(peopleById.get(item.memberId)),
     projectId: item.projectId,
@@ -316,13 +341,15 @@ function buildRows(entries: ReportTimeEntry[], absenceByMember: Map<string, Repo
     minutes: item.minutes,
     absence: null
   }));
-  const membersWithTime = new Set(timeRows.map((row) => row.memberId));
-  const absenceOnlyRows = [...absenceByMember.keys()]
-    .filter((memberId) => !membersWithTime.has(memberId))
-    .map((memberId) => ({
-      id: `${memberId}:absence`,
-      memberId,
-      memberName: getMemberName(peopleById.get(memberId)),
+  const periodMembersWithTime = new Set(timeRows.map((row) => `${row.periodKey}:${row.memberId}`));
+  const absenceOnlyRows = [...absenceByBucket.entries()]
+    .filter(([key]) => !periodMembersWithTime.has(key))
+    .map(([, item]) => ({
+      id: `${item.periodKey}:${item.memberId}:absence`,
+      periodKey: item.periodKey,
+      periodLabel: item.periodLabel,
+      memberId: item.memberId,
+      memberName: getMemberName(peopleById.get(item.memberId)),
       projectId: null,
       projectName: null,
       minutes: 0,
@@ -331,6 +358,7 @@ function buildRows(entries: ReportTimeEntry[], absenceByMember: Map<string, Repo
 
   const sorted: ReportRow[] = [...timeRows, ...absenceOnlyRows].sort(
     (a, b) =>
+      a.periodKey.localeCompare(b.periodKey) ||
       a.memberName.localeCompare(b.memberName) ||
       a.memberId.localeCompare(b.memberId) ||
       (a.projectName ?? '').localeCompare(b.projectName ?? '')
@@ -338,14 +366,41 @@ function buildRows(entries: ReportTimeEntry[], absenceByMember: Map<string, Repo
   const seen = new Set<string>();
 
   return sorted.map((row) => {
-    if (seen.has(row.memberId)) {
+    const bucketKey = `${row.periodKey}:${row.memberId}`;
+
+    if (seen.has(bucketKey)) {
       return row;
     }
 
-    seen.add(row.memberId);
+    seen.add(bucketKey);
 
-    return { ...row, absence: absenceByMember.get(row.memberId) ?? null };
+    return { ...row, absence: absenceByBucket.get(bucketKey)?.summary ?? null };
   });
+}
+
+function getPeriodBucket(dateKey: string | undefined, groupBy: ReportGroupBy, fallbackRange: ReportRange): PeriodBucket {
+  if (!dateKey || !DATE_KEY_PATTERN.test(dateKey)) {
+    return { key: fallbackRange.from, label: formatPeriodHeading(fallbackRange) };
+  }
+
+  const date = parseISO(dateKey);
+
+  if (groupBy === 'day') {
+    return { key: dateKey, label: format(date, 'd MMM yyyy') };
+  }
+
+  if (groupBy === 'week') {
+    const start = toDateKey(startOfWeek(date, WEEK_OPTIONS));
+    const end = toDateKey(endOfWeek(date, WEEK_OPTIONS));
+
+    return { key: start, label: formatPeriodHeading({ from: start, to: end }) };
+  }
+
+  return { key: dateKey.slice(0, 7), label: format(date, 'MMM yyyy') };
+}
+
+function isReportGroupBy(value: string | undefined): value is ReportGroupBy {
+  return value === 'day' || value === 'week' || value === 'month';
 }
 
 function getMemberName(person: ProjectPerson | undefined): string {
@@ -402,6 +457,12 @@ const UNKNOWN_MEMBER = 'Unknown';
 
 export const DEFAULT_PERIOD: ReportPeriod = 'this-week';
 
+export const DEFAULT_GROUP_BY: ReportGroupBy = 'day';
+
+export const REPORT_GROUP_OPTIONS: readonly ReportGroupBy[] = ['day', 'week', 'month'];
+
+export type ReportGroupBy = 'day' | 'week' | 'month';
+
 export type ReportSearchParams = Record<string, string | string[] | undefined>;
 
 export interface ReportRange {
@@ -413,6 +474,7 @@ export interface ReportFilters extends ReportRange {
   projectIds: string[];
   memberIds: string[];
   showAbsence: boolean;
+  groupBy: ReportGroupBy;
 }
 
 export interface ReportViewer {
@@ -448,12 +510,26 @@ export interface ReportAbsenceSummary {
 
 export interface ReportRow {
   id: string;
+  periodKey: string;
+  periodLabel: string;
   memberId: string;
   memberName: string;
   projectId: string | null;
   projectName: string | null;
   minutes: number;
   absence: ReportAbsenceSummary | null;
+}
+
+interface PeriodBucket {
+  key: string;
+  label: string;
+}
+
+interface BucketAbsence {
+  periodKey: string;
+  periodLabel: string;
+  memberId: string;
+  summary: ReportAbsenceSummary;
 }
 
 export interface Report {

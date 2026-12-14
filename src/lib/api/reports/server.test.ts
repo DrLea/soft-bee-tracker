@@ -18,20 +18,22 @@ describe('getReportSource', () => {
     vi.clearAllMocks();
   });
 
-  it('maps time, leave, people and projects for the range', async () => {
-    const leaveQuery = mockTables();
+  it('maps daily time, leave, people and projects for the range', async () => {
+    const { trackerQuery, leaveQuery } = mockTables();
 
     mockRpc({});
 
     await expect(getReportSource(RANGE)).resolves.toEqual({
-      entries: [{ memberId: 'u3', projectId: 'p1', minutes: 480 }],
+      entries: [{ memberId: 'u3', projectId: 'p1', date: '2026-11-10', minutes: 480 }],
       absences: [{ id: 'a1', memberId: 'u3', leaveType: 'vacation', startDate: '2026-11-10', endDate: '2026-11-11' }],
       people: [
         { id: 'u3', firstName: 'Alex', lastName: 'Smith', email: 'alex@softbee.dev', role: 'worker', position: null, status: 'active' }
       ],
       projects: [expect.objectContaining({ id: 'p1', name: 'Fundayo', managerId: 'u2', memberIds: ['u2', 'u3'] })]
     });
-    expect(rpc).toHaveBeenCalledWith('get_report_time', { from_date: RANGE.from, to_date: RANGE.to });
+    expect(trackerQuery.gte).toHaveBeenCalledWith('date', RANGE.from);
+    expect(trackerQuery.lte).toHaveBeenCalledWith('date', RANGE.to);
+    expect(trackerQuery.neq).toHaveBeenCalledWith('status', 'rejected');
     expect(leaveQuery.eq).toHaveBeenCalledWith('status', 'approved');
     expect(leaveQuery.lte).toHaveBeenCalledWith('start_date', RANGE.to);
     expect(leaveQuery.gte).toHaveBeenCalledWith('end_date', RANGE.from);
@@ -47,7 +49,6 @@ describe('getReportSource', () => {
 
 function mockRpc(overrides: Record<string, QueryResult>) {
   const results: Record<string, QueryResult> = {
-    get_report_time: ok([{ user_id: 'u3', project_id: 'p1', minutes: 480 }]),
     get_project_people: ok([
       {
         id: 'u3',
@@ -67,6 +68,21 @@ function mockRpc(overrides: Record<string, QueryResult>) {
 }
 
 function mockTables() {
+  const trackerQuery = {
+    gte: vi.fn(() => trackerQuery),
+    lte: vi.fn(() => trackerQuery),
+    neq: vi.fn(() => trackerQuery),
+    order: vi.fn(() => trackerQuery),
+    range: vi.fn(() =>
+      Promise.resolve(
+        ok([
+          { id: 't1', user_id: 'u3', project_id: 'p1', date: '2026-11-10', duration_minutes: 300, is_live: false, live_status: null },
+          { id: 't2', user_id: 'u3', project_id: 'p1', date: '2026-11-10', duration_minutes: 180, is_live: true, live_status: 'finish' },
+          { id: 't3', user_id: 'u3', project_id: 'p1', date: '2026-11-10', duration_minutes: 60, is_live: true, live_status: 'start' }
+        ])
+      )
+    )
+  };
   const leaveQuery = {
     eq: vi.fn(() => leaveQuery),
     lte: vi.fn(() => leaveQuery),
@@ -94,10 +110,10 @@ function mockTables() {
   ]);
 
   from.mockImplementation((table: string) => ({
-    select: () => (table === 'leave_requests' ? leaveQuery : Promise.resolve(projectsResult))
+    select: () => (table === 'trackers' ? trackerQuery : table === 'leave_requests' ? leaveQuery : Promise.resolve(projectsResult))
   }));
 
-  return leaveQuery;
+  return { trackerQuery, leaveQuery };
 }
 
 function ok(data: object[]): QueryResult {
