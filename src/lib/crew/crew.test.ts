@@ -134,13 +134,17 @@ describe('filterMembers', () => {
   });
 
   it('combines role, position and status filters', () => {
-    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, role: 'worker', statuses: ['blocked'] }).map((item) => item.id)).toEqual(['m2']);
-    expect(
-      filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, role: 'worker', statuses: ['active', 'blocked'] }).map((item) => item.id)
-    ).toEqual(['m1', 'm2']);
-    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: [], position: 'Project manager' }).map((item) => item.id)).toEqual([
-      'm3'
+    expect(filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, roles: ['worker'], statuses: ['blocked'] }).map((item) => item.id)).toEqual([
+      'm2'
     ]);
+    expect(
+      filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, roles: ['worker', 'manager'], statuses: ['active', 'pending'] }).map((item) => item.id)
+    ).toEqual(['m1', 'm3']);
+    expect(
+      filterMembers(CREW, { ...DEFAULT_CREW_FILTERS, statuses: [], positions: ['Project manager', 'Backend engineer'] }).map(
+        (item) => item.id
+      )
+    ).toEqual(['m2', 'm3']);
   });
 });
 
@@ -153,13 +157,13 @@ describe('crew filter URL params', () => {
   it('serializes active filters and restores them from query parameters', () => {
     const filters = {
       query: 'iryna',
-      role: 'manager' as const,
-      position: 'Frontend engineer',
+      roles: ['manager', 'worker'] as Array<'admin' | 'manager' | 'worker'>,
+      positions: ['Frontend engineer', 'Backend engineer'],
       statuses: ['active', 'pending'] as Array<'active' | 'pending' | 'blocked'>
     };
     const href = buildCrewHref(filters);
 
-    expect(href).toBe('/crew?q=iryna&role=manager&position=Frontend+engineer&status=active%2Cpending');
+    expect(href).toBe('/crew?q=iryna&role=manager%2Cworker&position=Frontend+engineer&position=Backend+engineer&status=active%2Cpending');
     expect(parseCrewFilters(new URLSearchParams(href.split('?')[1]))).toEqual(filters);
   });
 

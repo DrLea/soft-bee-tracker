@@ -27,5 +27,10 @@
     "yearRange": "{from} – {to}",
     "chooseYear": "Choose a different year",
     "chooseMonth": "Choose a different month"
+  },
+  "multiSelect": {
+    "apply": "Apply",
+    "clear": "Clear",
+    "selectedCount": "{first} +{count}"
   }
 }
