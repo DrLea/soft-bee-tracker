@@ -20,18 +20,18 @@ describe('buildReportCsv', () => {
     const lines = buildReportCsv(REPORT, META).trim().split('\r\n');
 
     expect(lines.slice(-4)).toEqual([
-      '"Person","Project","Time","Absence days","Vacation days","Sick days"',
-      '"Alex S.","Fundayo","8:00","","",""',
-      '"Anastasia P.","Fundayo","8:00","1","1","0"',
-      '"Total","","16:00","1","1","0"'
+      '"Person","Project","Day","Time","Absence days","Vacation days","Sick days"',
+      '"Alex S.","Fundayo","10 Nov 2026","8:00","","",""',
+      '"Anastasia P.","Fundayo","10 Nov 2026","8:00","1","1","0"',
+      '"Total","","","16:00","1","1","0"'
     ]);
   });
 
   it('leaves absence columns out when they are hidden', () => {
     const csv = buildReportCsv({ ...REPORT, filters: { ...REPORT.filters, showAbsence: false } }, META);
 
-    expect(csv).toContain('"Person","Project","Time"\r\n');
-    expect(csv).toContain('"Total","","16:00"\r\n');
+    expect(csv).toContain('"Person","Project","Day","Time"\r\n');
+    expect(csv).toContain('"Total","","","16:00"\r\n');
     expect(csv).toContain('"Vacation and sickness","Hidden"');
   });
 
@@ -88,11 +88,23 @@ describe('formatting helpers', () => {
 });
 
 const REPORT: Report = {
-  filters: { from: '2026-11-09', to: '2026-11-15', projectIds: ['p1'], memberIds: [], showAbsence: true },
+  filters: { from: '2026-11-09', to: '2026-11-15', projectIds: ['p1'], memberIds: [], showAbsence: true, groupBy: 'day' },
   rows: [
-    { id: 'u3:p1', memberId: 'u3', memberName: 'Alex S.', projectId: 'p1', projectName: 'Fundayo', minutes: 480, absence: null },
     {
-      id: 'u4:p1',
+      id: '2026-11-10:u3:p1',
+      periodKey: '2026-11-10',
+      periodLabel: '10 Nov 2026',
+      memberId: 'u3',
+      memberName: 'Alex S.',
+      projectId: 'p1',
+      projectName: 'Fundayo',
+      minutes: 480,
+      absence: null
+    },
+    {
+      id: '2026-11-10:u4:p1',
+      periodKey: '2026-11-10',
+      periodLabel: '10 Nov 2026',
       memberId: 'u4',
       memberName: 'Anastasia P.',
       projectId: 'p1',

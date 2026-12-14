@@ -42,25 +42,30 @@ describe('getTodayKey', () => {
 });
 
 describe('parseReportFilters', () => {
-  it('defaults to this week with absences shown', () => {
+  it('defaults to this week with absences shown and day grouping', () => {
     expect(parseReportFilters({}, '2026-11-11')).toEqual({
       from: '2026-11-09',
       to: '2026-11-15',
       projectIds: [],
       memberIds: [],
-      showAbsence: true
+      showAbsence: true,
+      groupBy: 'day'
     });
   });
 
-  it('reads an explicit range, ids and the absence toggle', () => {
+  it('reads an explicit range, ids, group and the absence toggle', () => {
     expect(
-      parseReportFilters({ from: '2026-11-02', to: '2026-11-04', projects: 'p1,p2,p1', members: 'u3', absence: '0' }, '2026-11-11')
+      parseReportFilters(
+        { from: '2026-11-02', to: '2026-11-04', projects: 'p1,p2,p1', members: 'u3', absence: '0', group: 'week' },
+        '2026-11-11'
+      )
     ).toEqual({
       from: '2026-11-02',
       to: '2026-11-04',
       projectIds: ['p1', 'p2'],
       memberIds: ['u3'],
-      showAbsence: false
+      showAbsence: false,
+      groupBy: 'week'
     });
   });
 
@@ -92,7 +97,8 @@ describe('parseReportFilters', () => {
       to: '2026-11-04',
       projectIds: ['p1'],
       memberIds: ['u3', 'u4'],
-      showAbsence: false
+      showAbsence: false,
+      groupBy: 'month'
     };
     const search = Object.fromEntries(new URLSearchParams(buildReportSearch(filters)));
 
@@ -246,6 +252,47 @@ describe('buildReport', () => {
 
     expect(buildReport(left, FILTERS, MANAGER).rows.some((row) => row.memberId === 'u4')).toBe(true);
   });
+
+  it('groups daily entries by day, week, or month', () => {
+    const multiDayData: ReportData = {
+      ...DATA,
+      entries: [
+        { memberId: 'u3', projectId: 'p1', date: '2026-11-10', minutes: 120 },
+        { memberId: 'u3', projectId: 'p1', date: '2026-11-11', minutes: 180 },
+        { memberId: 'u3', projectId: 'p1', date: '2026-11-17', minutes: 240 },
+        { memberId: 'u3', projectId: 'p1', date: '2026-12-02', minutes: 60 }
+      ],
+      absences: []
+    };
+    const base: ReportFilters = {
+      from: '2026-11-01',
+      to: '2026-12-31',
+      projectIds: [],
+      memberIds: [],
+      showAbsence: false,
+      groupBy: 'day'
+    };
+
+    const byDay = buildReport(multiDayData, { ...base, groupBy: 'day' }, ADMIN);
+    const byWeek = buildReport(multiDayData, { ...base, groupBy: 'week' }, ADMIN);
+    const byMonth = buildReport(multiDayData, { ...base, groupBy: 'month' }, ADMIN);
+
+    expect(byDay.rows.map((row) => [row.periodLabel, row.minutes])).toEqual([
+      ['10 Nov 2026', 120],
+      ['11 Nov 2026', 180],
+      ['17 Nov 2026', 240],
+      ['2 Dec 2026', 60]
+    ]);
+    expect(byWeek.rows.map((row) => [row.periodLabel, row.minutes])).toEqual([
+      ['9–15 Nov 2026', 300],
+      ['16–22 Nov 2026', 240],
+      ['30 Nov – 6 Dec 2026', 60]
+    ]);
+    expect(byMonth.rows.map((row) => [row.periodLabel, row.minutes])).toEqual([
+      ['Nov 2026', 540],
+      ['Dec 2026', 60]
+    ]);
+  });
 });
 
 function person(id: string, firstName: string, lastName: string, role: ProjectPerson['role']): ProjectPerson {
@@ -289,4 +336,4 @@ const DATA: ReportData = {
   ]
 };
 
-const FILTERS: ReportFilters = { from: '2026-11-09', to: '2026-11-15', projectIds: [], memberIds: [], showAbsence: true };
+const FILTERS: ReportFilters = { from: '2026-11-09', to: '2026-11-15', projectIds: [], memberIds: [], showAbsence: true, groupBy: 'week' };
