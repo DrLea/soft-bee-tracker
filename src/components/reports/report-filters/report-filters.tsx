@@ -3,12 +3,11 @@
 import { FileDownIcon, Loader2Icon, RotateCcwIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { MultiSelect } from '@components/common/form/multi-select';
 import { PeriodPicker } from '@components/reports/period-picker/period-picker';
 import { Button } from '@ui/button';
 import { Checkbox } from '@ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@ui/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui/select';
-import { formatText } from '@/lib/format/format-text';
 import type { ReportExportFormat } from '@/lib/reports/report-export';
 import {
   getDefaultFilters,
@@ -130,33 +129,19 @@ export function ReportFilters({ applied, options, labels, todayKey, isPending, o
 }
 
 function MultiSelectField({ id, label, allLabel, value, options, onChange }: MultiSelectFieldProps) {
-  const namesById = new Map(options.map((option) => [option.id, option.name]));
-
-  function renderValue(selected: string[]) {
-    const names = selected.map((selectedId) => namesById.get(selectedId)).filter((name) => name !== undefined);
-
-    if (names.length === 0) {
-      return allLabel;
-    }
-
-    return names.length === 1 ? names[0] : formatText(content.filters.selectedCount, { first: names[0], count: names.length - 1 });
-  }
+  const selectOptions = options.map((option) => ({ value: option.id, label: option.name }));
 
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select<string, true> multiple value={value} onValueChange={onChange} disabled={options.length === 0}>
-        <SelectTrigger id={id} className='w-full'>
-          <SelectValue>{renderValue}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <MultiSelect
+        id={id}
+        value={value}
+        options={selectOptions}
+        placeholder={allLabel}
+        disabled={options.length === 0}
+        onChange={onChange}
+      />
     </Field>
   );
 }
