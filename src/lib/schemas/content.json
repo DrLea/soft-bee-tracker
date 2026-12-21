@@ -63,6 +63,9 @@
     "noteTooLong": "Comment can be at most 500 characters",
     "allowanceInvalid": "Enter a whole number of days from 0 to 366"
   },
+  "bot": {
+    "passwordTooLong": "Password must be 72 characters or fewer"
+  },
   "trackerReview": {
     "reasonRequired": "Add a reason",
     "reasonTooLong": "Reason can be at most 500 characters"

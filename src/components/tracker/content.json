@@ -70,6 +70,7 @@
     "entriesTitle": "{day} entries",
     "emptyTitle": "Nothing logged this day",
     "emptyDescription": "Add the time you worked so it counts towards your totals.",
+    "readOnlyEmptyDescription": "No time was logged on this day.",
     "futureTitle": "This day hasn't happened yet",
     "futureDescription": "You can log time once the day starts.",
     "closedTitle": "This month is closed",

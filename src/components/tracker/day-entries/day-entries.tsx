@@ -34,7 +34,8 @@ export function DayEntries({
   now,
   isLoading,
   error,
-  onRetry
+  onRetry,
+  isReadOnly
 }: DayEntriesProps) {
   const [pendingAction, setPendingAction] = useState<PendingEntryAction | null>(null);
   const [isActionDialogOpen, setIsActionDialogOpen] = useState(false);
@@ -49,7 +50,7 @@ export function DayEntries({
   const projectNames = new Map(projects.map((project) => [project.id, project.name]));
   const isFutureDay = isAfter(startOfDay(selectedDate), startOfDay(now));
   const isClosedDay = !isEntryDateOpen(selectedKey, now);
-  const canAddTime = !isFutureDay && !isClosedDay;
+  const canAddTime = !isReadOnly && !isFutureDay && !isClosedDay;
   const isReady = !isLoading && !error;
   const hasEntries = isReady && dayEntries.length > 0;
 
@@ -113,8 +114,8 @@ export function DayEntries({
             <EmptyState
               icon={ClockIcon}
               title={content.dayEntries.emptyTitle}
-              description={content.dayEntries.emptyDescription}
-              action={<CreateTrackerDialog defaultDate={selectedKey} triggerSize='lg' />}
+              description={isReadOnly ? content.dayEntries.readOnlyEmptyDescription : content.dayEntries.emptyDescription}
+              action={canAddTime ? <CreateTrackerDialog defaultDate={selectedKey} triggerSize='lg' /> : null}
             />
           )
         ) : null}
@@ -131,6 +132,7 @@ export function DayEntries({
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 onPlay={handlePlay}
+                isReadOnly={isReadOnly}
               />
             ))}
           </ul>
@@ -350,6 +352,7 @@ interface DayEntriesProps {
   isLoading: boolean;
   error: ApiError | null;
   onRetry: () => void;
+  isReadOnly: boolean;
 }
 
 interface DayNavigatorProps {

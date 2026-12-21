@@ -19,14 +19,14 @@ export default async function CrewPage() {
   // server action re-checks the inviter on every call
   const [session] = await Promise.all([getRouteSession(), queryClient.prefetchQuery({ queryKey: ['crew'], queryFn: getCrewServer })]);
   const invitableRoles = getInvitableRoles(session?.role ?? null);
-  const inviteAction = invitableRoles.length > 0 ? <InviteMemberDialog invitableRoles={invitableRoles} /> : null;
+  const inviteAction = invitableRoles.length > 0 && !profile.isBot ? <InviteMemberDialog invitableRoles={invitableRoles} /> : null;
 
   return (
     <>
       <PageHeader title={content.title} actions={inviteAction} />
       <HydrationBoundary state={dehydrate(queryClient)}>
         <Suspense fallback={<CrewWorkspaceSkeleton />}>
-          <CrewWorkspace viewer={{ id: profile.id, role: profile.role }} />
+          <CrewWorkspace viewer={{ id: profile.id, role: profile.role, isReadOnly: profile.isBot }} />
         </Suspense>
       </HydrationBoundary>
     </>

@@ -3,18 +3,21 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { Loader2Icon } from 'lucide-react';
+import { Loader2Icon, TriangleAlertIcon } from 'lucide-react';
 
 import { FormField } from '@components/common/form/form-field';
 import { PasswordInput } from '@components/common/form/password-input';
+import { Alert, AlertDescription } from '@ui/alert';
 import { Button } from '@ui/button';
 import { ROUTES } from '@/constants';
 import { useUpdatePassword } from '@/lib/api/auth';
+import { useMyBot } from '@/lib/api/bots';
 import { updatePasswordFormSchema, type UpdatePasswordFormValues } from '@/lib/schemas/update-password-form.schema';
 import content from './content.json';
 
 export function UpdatePasswordForm() {
   const router = useRouter();
+  const botQuery = useMyBot();
   const updatePassword = useUpdatePassword({
     onSuccess: () => {
       router.push(ROUTES.LOGIN);
@@ -45,6 +48,13 @@ export function UpdatePasswordForm() {
 
   return (
     <form className='flex flex-col gap-5' onSubmit={handleFormSubmit} noValidate>
+      {botQuery.data ? (
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertDescription>{content.botWarning}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <FormField label={content.passwordLabel} htmlFor='password' error={errors.password}>
         <PasswordInput
           id='password'

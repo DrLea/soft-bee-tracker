@@ -1,4 +1,5 @@
 import { PageHeader } from '@components/common/page-header/page-header';
+import { BotAccessCard } from '@components/profile/bot-access/bot-access-card';
 import { MyProjects } from '@components/profile/my-projects/my-projects';
 import { ProfileForm } from '@components/profile/profile-form/profile-form';
 import { ProfileSummaryCard } from '@components/profile/profile-summary-card/profile-summary-card';
@@ -16,7 +17,8 @@ export default async function ProfilePage() {
         <ProfileSummaryCard profile={profile} />
         <div className='flex min-w-0 flex-col gap-8'>
           <ProfileForm profile={profile} />
-          <MyProjects role={profile.role} />
+          <MyProjects role={profile.role} isReadOnly={profile.isBot} />
+          {profile.isBot ? null : <BotAccessCard />}
         </div>
       </div>
     </>

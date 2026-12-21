@@ -25,7 +25,7 @@ export default async function TrackerPage() {
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
       <Suspense fallback={<TrackerWorkspaceSkeleton header={header} />}>
-        <TrackerWorkspace header={header} />
+        <TrackerWorkspace header={header} isReadOnly={profile.isBot} />
       </Suspense>
     </HydrationBoundary>
   );

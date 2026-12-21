@@ -53,6 +53,20 @@ or (select private.is_manager_or_admin())
 Local: `[auth.hook.custom_access_token]` in `supabase/config.toml`.
 Prod: enable the same Custom Access Token hook in the Auth dashboard.
 
+# Bot accounts (read-only delegates)
+
+A bot (`public.bot_accounts`) reads as its owner and can write nothing. See
+`20261221084200_create_bot_accounts.sql`.
+
+- Own-row checks in `select` policies and read helpers use `(select private.effective_user_id())`, not
+  `auth.uid()`. A table that uses `auth.uid()` there shows a bot nothing.
+- Every new `public` table needs restrictive `insert`, `update` and `delete` policies that require
+  `not (select private.is_bot())`. `rls-enabled.test.sql` fails without them.
+- A `security definer` function that writes must refuse bots itself and apply `private.is_secure()`: it
+  skips RLS.
+- A server action that writes with the service client must refuse `profile.isBot`: a bot's session
+  profile and role claim are its owner's.
+
 # Function Rules
 
 - Default to `security invoker`; use `security definer` only when required and documented.

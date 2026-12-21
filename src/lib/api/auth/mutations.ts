@@ -4,13 +4,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { ROUTES } from '@/constants';
+import { changePassword } from '@/lib/api/auth/actions';
 import { authKeys, fetchSessionProfile } from '@/lib/api/auth/queries';
+import { botKeys } from '@/lib/api/bots/queries';
 import { mapAvatarUpdateToUserRow, mapProfileUpdateToUserRow, mapUserRowToProfile, USER_COLUMNS } from '@/lib/api/auth/mappers';
 import { AVATAR_BUCKET, buildAvatarPath, validateAvatarFile } from '@/lib/avatar/avatar';
+import { getWeakPasswordMessage } from '@/lib/password/weak-password-message';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { clearSupabaseAuthCookies } from '@/lib/supabase/cookies';
 import { resetClientState } from '@/lib/api/reset-client-state';
 import type {
+  ChangePasswordRequest,
   RecoverPasswordRequest,
   RequestEmailChangeRequest,
   SignInRequest,
@@ -131,7 +135,7 @@ export async function signUpWithProfile(params: SignUpRequest): Promise<void> {
 
   if (error) {
     throw {
-      message: error.message,
+      message: getWeakPasswordMessage(error) ?? error.message,
       statusCode: error.status
     } satisfies ApiError;
   }
@@ -188,21 +192,56 @@ export async function updatePassword(params: UpdatePasswordRequest): Promise<voi
 
   if (error) {
     throw {
-      message: error.message,
+      message: getWeakPasswordMessage(error) ?? error.message,
       statusCode: error.status
     } satisfies ApiError;
   }
 }
 
 export function useUpdatePassword(options?: UseAuthMutationOptions) {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: updatePassword,
     onSuccess: () => {
       toast.success(options?.successMessage ?? content.passwordChanged);
+      // the database revoked the owner's bot; bot access offers a new one
+      void queryClient.invalidateQueries({ queryKey: botKeys.all });
       options?.onSuccess?.();
     },
     onError: (error: ApiError) => {
       toast.error(error.message);
+    }
+  });
+}
+
+// the signed-in user's own password change: the server checks the current password first.
+// a wrong or throttled current password rejects with its code, so the form can mark that field
+export async function changeOwnPassword(params: ChangePasswordRequest): Promise<void> {
+  const result = await changePassword(params);
+
+  if (result.status === 'signed-out') {
+    window.location.assign(result.signOutPath);
+    throw { message: result.message } satisfies ApiError;
+  }
+
+  if (result.status === 'failed') {
+    throw { message: result.message, code: result.code } satisfies ApiError;
+  }
+}
+
+export function useChangePassword(options?: UseAuthMutationOptions) {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, ApiError, ChangePasswordRequest>({
+    mutationFn: changeOwnPassword,
+    // variables hold passwords, so they are not kept in the mutation cache
+    gcTime: 0,
+    onSuccess: () => {
+      toast.success(options?.successMessage ?? content.passwordChanged);
+      // the database revoked the owner's bot; bot access offers a new one
+      void queryClient.invalidateQueries({ queryKey: botKeys.all });
+      options?.onSuccess?.();
     }
   });
 }

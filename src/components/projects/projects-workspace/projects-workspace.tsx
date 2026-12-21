@@ -46,7 +46,7 @@ import {
 } from '@/lib/projects/projects';
 import content from '../content.json';
 
-export function ProjectsWorkspace({ viewerId, role }: ProjectsWorkspaceProps) {
+export function ProjectsWorkspace({ viewerId, role, isReadOnly }: ProjectsWorkspaceProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const filters = parseProjectFilters(searchParams);
@@ -58,8 +58,8 @@ export function ProjectsWorkspace({ viewerId, role }: ProjectsWorkspaceProps) {
   const addProjectMembers = useAddProjectMembers();
   const removeProjectMember = useRemoveProjectMember();
 
-  const viewer: ProjectViewer = { id: viewerId, role };
-  const permissions = getProjectsPermissions(role);
+  const viewer: ProjectViewer = { id: viewerId, role, isReadOnly };
+  const permissions = getProjectsPermissions(role, isReadOnly);
   const { projectId, view } = parseProjectParams(searchParams);
   const projects = projectsQuery.data ?? [];
   const people = peopleQuery.data ?? [];
@@ -265,4 +265,5 @@ const UNIQUE_CONFLICT_STATUS = 409;
 interface ProjectsWorkspaceProps {
   viewerId: string;
   role: UserRole;
+  isReadOnly: boolean;
 }

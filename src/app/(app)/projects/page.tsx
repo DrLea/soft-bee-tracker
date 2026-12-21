@@ -20,7 +20,7 @@ export default async function ProjectsPage() {
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
       <Suspense fallback={<ProjectsPageSkeleton />}>
-        <ProjectsWorkspace viewerId={profile.id} role={profile.role} />
+        <ProjectsWorkspace viewerId={profile.id} role={profile.role} isReadOnly={profile.isBot} />
       </Suspense>
     </HydrationBoundary>
   );

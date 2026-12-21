@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { Database } from '@/types';
 import type { ApiError } from '@/types/api-error';
 import type { UpdateAvatarRequest, UpdateProfileRequest, UserAccess, UserPositions, UserProfile } from '@/lib/api/auth/types';
@@ -39,9 +41,19 @@ export function mapUserRowToProfile(row: UserProfileRow): UserProfile {
     upwork: row.upwork,
     timeZone: row.time_zone,
     isConfirmed: access.is_confirmed,
-    isBlocked: access.is_blocked
+    isBlocked: access.is_blocked,
+    isBot: false
   };
 }
+
+// claims.bot_owner_id is set by private.custom_access_token_hook on a bot's token
+export function getBotOwnerId(claims: object | null | undefined): string | null {
+  const parsed = botClaimsSchema.safeParse(claims);
+
+  return parsed.success ? (parsed.data.bot_owner_id ?? null) : null;
+}
+
+const botClaimsSchema = z.object({ bot_owner_id: z.string().nullish() });
 
 export function parseUserPositions(value: Json): UserPositions | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

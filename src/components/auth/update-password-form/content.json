@@ -2,5 +2,6 @@
   "passwordLabel": "New password",
   "confirmPasswordLabel": "Confirm new password",
   "passwordPlaceholder": "••••••••",
-  "submitButton": "Change password"
+  "submitButton": "Change password",
+  "botWarning": "Your bot stops working until you reset its password from Bot access on your profile."
 }

@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '@/constants';
 import type { UserRole } from '@/lib/api/auth/types';
 
-const { getClaims, getUser, single, redirect } = vi.hoisted(() => ({
+const { getClaims, getUser, eq, single, redirect } = vi.hoisted(() => ({
   getClaims: vi.fn(),
   getUser: vi.fn(),
+  eq: vi.fn(),
   single: vi.fn(),
   // next/navigation's redirect throws to stop rendering; mirror that
   redirect: vi.fn((url: string) => {
@@ -20,7 +21,14 @@ vi.mock('@/lib/supabase/server', () => ({
   createServerClient: () =>
     Promise.resolve({
       auth: { getClaims, getUser },
-      from: () => ({ select: () => ({ eq: () => ({ single }) }) })
+      from: () => ({
+        select: () => ({
+          eq: (column: string, value: string) => {
+            eq(column, value);
+            return { single };
+          }
+        })
+      })
     })
 }));
 
@@ -31,6 +39,24 @@ import { getRouteSession, getSessionProfile, requireRouteAccess, resolveSessionP
 describe('getSessionProfile', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getClaims.mockResolvedValue({ data: null, error: null });
+  });
+
+  it("shows a bot its owner's profile", async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'bot-1' } }, error: null });
+    getClaims.mockResolvedValue({ data: { claims: { sub: 'bot-1', bot_owner_id: 'user-1' } }, error: null });
+    single.mockResolvedValue({ data: buildUserRow(), error: null });
+
+    await expect(getSessionProfile()).resolves.toMatchObject({ id: 'user-1', isBot: true });
+    expect(eq).toHaveBeenCalledWith('id', 'user-1');
+  });
+
+  it('is not a bot without the claim', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+    single.mockResolvedValue({ data: buildUserRow(), error: null });
+
+    await expect(getSessionProfile()).resolves.toMatchObject({ isBot: false });
+    expect(eq).toHaveBeenCalledWith('id', 'user-1');
   });
 
   it('returns null without a user', async () => {
@@ -106,6 +132,7 @@ describe('getSessionProfile', () => {
 describe('resolveSessionProfile', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getClaims.mockResolvedValue({ data: null, error: null });
   });
 
   it('reports no session without a user', async () => {
