@@ -8,6 +8,7 @@ import { authKeys, fetchSessionProfile } from '@/lib/api/auth/queries';
 import { mapAvatarUpdateToUserRow, mapProfileUpdateToUserRow, mapUserRowToProfile, USER_COLUMNS } from '@/lib/api/auth/mappers';
 import { AVATAR_BUCKET, buildAvatarPath, validateAvatarFile } from '@/lib/avatar/avatar';
 import { createBrowserClient } from '@/lib/supabase/client';
+import { clearExtensionSession } from '@/lib/extension/publish-session';
 import { clearSupabaseAuthCookies } from '@/lib/supabase/cookies';
 import { resetClientState } from '@/lib/api/reset-client-state';
 import type {
@@ -91,6 +92,7 @@ export async function signOutUser(): Promise<void> {
   }
 
   clearSupabaseAuthCookies();
+  await clearExtensionSession();
 }
 
 export function useSignOut(options?: UseAuthMutationOptions) {

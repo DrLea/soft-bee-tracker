@@ -6,7 +6,15 @@
     "login": "Log in",
     "logout": "Log out",
     "signedInAs": "Signed in",
-    "unknownEmail": "Signed in"
+    "unknownEmail": "Signed in",
+    "notTracking": "Not tracking",
+    "loadingTracker": "Loading timer…",
+    "start": "Start",
+    "stop": "Stop",
+    "pause": "Pause",
+    "continue": "Continue",
+    "reset": "Reset",
+    "showButton": "Show float button"
   },
   "fab": {
     "open": "Open tracker",
@@ -18,7 +26,63 @@
     "login": "Log in",
     "start": "Start",
     "stop": "Stop",
+    "pause": "Pause",
     "continue": "Continue",
-    "misconfigured": "Extension is not configured."
+    "discard": "Discard",
+    "loadingTracker": "Loading timer…",
+    "misconfigured": "Extension is not configured.",
+    "hide": "Hide",
+    "hideHint": "Show it again from the extension menu."
+  },
+  "fallbackProjectName": "Project",
+  "projectSelect": {
+    "loading": "Loading projects…",
+    "empty": "No projects available",
+    "placeholder": "Select a project"
+  },
+  "startDialog": {
+    "title": "New live time entry",
+    "description": "The timer runs until you stop it, then the time is saved as an entry for today.",
+    "projectLabel": "Project",
+    "descriptionLabel": "Description (optional)",
+    "descriptionPlaceholder": "What are you working on?",
+    "cancelButton": "Cancel",
+    "submitButton": "Start",
+    "submittingButton": "Starting…",
+    "projectRequired": "Project is required",
+    "descriptionTooLong": "Description can be at most 500 characters"
+  },
+  "finishDialog": {
+    "title": "Save time entry",
+    "description": "Check the details before saving. Cancel to keep the timer running.",
+    "projectLabel": "Project",
+    "dateLabel": "Date",
+    "durationLabel": "Duration, HH:mm",
+    "descriptionLabel": "Description (optional)",
+    "descriptionPlaceholder": "What did you work on?",
+    "cancelButton": "Cancel",
+    "submitButton": "Save entry",
+    "submittingButton": "Saving…",
+    "projectRequired": "Project is required",
+    "invalidDate": "Enter a valid date",
+    "dateClosed": "This month is closed. Time can be changed until 23:59 (UTC+2) on the 5th of the next month.",
+    "invalidDuration": "Enter duration as HH:mm",
+    "descriptionTooLong": "Description can be at most 500 characters"
+  },
+  "liveWidget": {
+    "label": "Live timer",
+    "pause": "Pause timer",
+    "resume": "Resume timer",
+    "elapsed": "Elapsed time",
+    "pausedAt": "Paused at",
+    "stopAndSave": "Stop and save",
+    "discardLabel": "Discard timer",
+    "discardDialog": {
+      "title": "Discard this timer?",
+      "newDescription": "The {duration} tracked on {project} won't be saved.",
+      "resumedDescription": "Time tracked since you resumed won't be saved. The entry keeps its {duration}.",
+      "confirmButton": "Discard",
+      "cancelButton": "Cancel"
+    }
   }
 }

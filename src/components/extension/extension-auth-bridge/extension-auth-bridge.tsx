@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { isExtensionBridgeAck, isExtensionBridgeRejected, publishSessionToExtension } from '@/lib/extension/publish-session';
+import { publishSessionToExtension, type ExtensionPublishResult } from '@/lib/extension/publish-session';
 
 import content from './content.json';
 
@@ -12,30 +12,19 @@ export function ExtensionAuthBridge() {
   useEffect(() => {
     let isCurrent = true;
 
-    function handleMessage(event: MessageEvent) {
-      if (event.origin !== window.location.origin || event.source !== window) {
-        return;
-      }
-
-      if (isExtensionBridgeAck(event.data)) {
-        if (isCurrent) {
-          setStatus('connected');
-        }
-        return;
-      }
-
-      if (isExtensionBridgeRejected(event.data) && isCurrent) {
-        setStatus('rejected');
+    function applyPublishResult(result: ExtensionPublishResult) {
+      if (isCurrent) {
+        setStatus(toBridgeStatus(result));
       }
     }
 
-    window.addEventListener('message', handleMessage);
-
-    void publishSessionToExtension().then((result) => {
-      if (isCurrent && result === 'missing') {
-        setStatus('missing');
+    function applyPublishFailure() {
+      if (isCurrent) {
+        setStatus('extension-missing');
       }
-    });
+    }
+
+    void publishSessionToExtension().then(applyPublishResult).catch(applyPublishFailure);
 
     const timeout = window.setTimeout(() => {
       if (!isCurrent) {
@@ -47,7 +36,6 @@ export function ExtensionAuthBridge() {
 
     return () => {
       isCurrent = false;
-      window.removeEventListener('message', handleMessage);
       window.clearTimeout(timeout);
     };
   }, []);
@@ -60,6 +48,14 @@ export function ExtensionAuthBridge() {
       <p className='text-muted-foreground text-sm'>{copy.body}</p>
     </section>
   );
+}
+
+function toBridgeStatus(result: ExtensionPublishResult): BridgeStatus {
+  if (result === 'unavailable') {
+    return 'extension-missing';
+  }
+
+  return result;
 }
 
 const BRIDGE_COPY: Record<BridgeStatus, BridgeCopy> = {

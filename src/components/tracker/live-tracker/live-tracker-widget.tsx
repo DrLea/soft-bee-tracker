@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { ConfirmDialog } from '@components/common/confirm-dialog/confirm-dialog';
 import { FinishLiveTrackerDialog } from '@components/tracker/live-tracker/finish-live-tracker-dialog';
+import { LiveTrackerFabButton } from '@components/tracker/live-tracker/live-tracker-fab-button';
 import { StartLiveTrackerDialog } from '@components/tracker/live-tracker/start-live-tracker-dialog';
 import { Button } from '@ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/tooltip';
@@ -25,8 +26,9 @@ export function LiveTrackerWidget() {
   }
 
   return (
-    <div className='animate-in fade-in slide-in-from-bottom-2 fixed right-4 bottom-4 z-40 duration-300'>
-      {tracker ? <ActiveTimer tracker={tracker} /> : <StartLiveTrackerDialog />}
+    <div className='animate-in fade-in slide-in-from-bottom-2 fixed right-4 bottom-4 z-40 flex items-end gap-2 duration-300'>
+      {tracker ? <ActiveTimer tracker={tracker} /> : null}
+      {tracker ? <LiveTrackerFabButton isTracking aria-hidden tabIndex={-1} className='pointer-events-none' /> : <StartLiveTrackerDialog />}
     </div>
   );
 }
@@ -93,7 +95,7 @@ function ActiveTimer({ tracker }: { tracker: Tracker }) {
             data-running={isRunning}
             className='bg-muted-foreground/40 data-[running=true]:bg-success size-2 shrink-0 rounded-full data-[running=true]:animate-pulse'
           />
-          <span className='max-w-40 truncate font-semibold sm:max-w-56' title={tracker.description ?? projectName}>
+          <span className='max-w-56 truncate font-semibold sm:max-w-72' title={tracker.description ?? projectName}>
             {projectName}
           </span>
         </span>

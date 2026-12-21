@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { isAuthStateChanged, sendExtensionRequest } from '../messaging/messaging';
 import type { AuthState } from '../shared/types';
@@ -10,19 +10,35 @@ interface AuthController {
   logout: () => Promise<void>;
 }
 
-export function useAuthController(): AuthController {
+interface AuthControllerOptions {
+  // Check the access token with getClaims/getUser instead of trusting chrome.storage.
+  verify?: boolean;
+}
+
+export function useAuthController(options?: AuthControllerOptions): AuthController {
+  const verify = Boolean(options?.verify);
   const [state, setState] = useState<AuthState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const revisionRef = useRef(0);
+
+  const apply = useCallback((next: AuthState, revision: number) => {
+    if (revision < revisionRef.current) {
+      return;
+    }
+
+    revisionRef.current = revision;
+    setState(next);
+  }, []);
 
   useEffect(() => {
     let isCurrent = true;
 
-    function apply(next: AuthState) {
+    function applyIfCurrent(next: AuthState, revision: number) {
       if (!isCurrent) {
         return;
       }
 
-      setState(next);
+      apply(next, revision);
     }
 
     function handleMessage(message: unknown) {
@@ -30,12 +46,12 @@ export function useAuthController(): AuthController {
         return;
       }
 
-      apply(message.state);
+      applyIfCurrent(message.state, message.revision);
     }
 
     chrome.runtime.onMessage.addListener(handleMessage);
 
-    void sendExtensionRequest({ type: 'GET_AUTH_STATE' }).then((response) => {
+    void sendExtensionRequest({ type: 'GET_AUTH_STATE', verify }).then((response) => {
       if (!isCurrent) {
         return;
       }
@@ -45,14 +61,19 @@ export function useAuthController(): AuthController {
         return;
       }
 
-      apply(response.state);
+      if (response.kind !== 'auth') {
+        setError('Unexpected extension response.');
+        return;
+      }
+
+      applyIfCurrent(response.state, response.revision);
     });
 
     return () => {
       isCurrent = false;
       chrome.runtime.onMessage.removeListener(handleMessage);
     };
-  }, []);
+  }, [apply, verify]);
 
   async function login(): Promise<void> {
     setError(null);
@@ -72,7 +93,12 @@ export function useAuthController(): AuthController {
       return;
     }
 
-    setState(response.state);
+    if (response.kind !== 'auth') {
+      setError('Unexpected extension response.');
+      return;
+    }
+
+    apply(response.state, response.revision);
   }
 
   return { state, error, login, logout };

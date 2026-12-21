@@ -1,4 +1,3 @@
-import { format } from 'date-fns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import content from './content.json';
@@ -21,8 +20,6 @@ import type { Tracker, TrackerStatus } from './types';
 const createBrowserClient = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/supabase/client', () => ({ createBrowserClient }));
-
-const NOW = new Date('2026-11-05T12:00:00.000Z');
 
 const trackerRow = {
   id: 'tracker-1',
@@ -84,131 +81,145 @@ function mockTrackersTable(result: QueryResult = { data: trackerRow, error: null
     then: (resolve: (value: QueryResult) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(result).then(resolve, reject)
   };
   const from = vi.fn(() => builder);
-  createBrowserClient.mockReturnValue({ from });
+  const rpc = vi.fn(() => Promise.resolve(result));
+  createBrowserClient.mockReturnValue({ from, rpc });
 
-  return { builder, from };
+  return { builder, from, rpc };
+}
+
+function mockLiveRpc(result: QueryResult = { data: trackerRow, error: null, status: 200 }) {
+  const rpc = vi.fn(() => Promise.resolve(result));
+  createBrowserClient.mockReturnValue({ from: vi.fn(), rpc });
+  return { rpc };
 }
 
 describe('live tracker mutations', () => {
   beforeEach(() => {
     createBrowserClient.mockReset();
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('starts a live tracker dated today with no banked time', async () => {
-    const { builder, from } = mockTrackersTable();
+  it('starts a live tracker through the locked rpc', async () => {
+    const { rpc } = mockLiveRpc();
 
     const tracker = await startLiveTracker({ projectId: 'project-1', description: 'Work' });
 
-    expect(from).toHaveBeenCalledWith('trackers');
-    expect(builder.insert).toHaveBeenCalledWith({
-      date: format(NOW, 'yyyy-MM-dd'),
-      description: 'Work',
-      duration_minutes: 0,
-      project_id: 'project-1',
-      is_live: true,
-      live_status: 'start',
-      live_duration_minutes: 0,
-      start_live_date: NOW.toISOString()
+    expect(rpc).toHaveBeenCalledWith('start_live_tracker', {
+      target_project_id: 'project-1',
+      target_description: 'Work'
     });
     expect(tracker.id).toBe('tracker-1');
   });
 
-  it('banks floored minutes on pause and only touches an active timer', async () => {
-    const { builder } = mockTrackersTable();
+  it('pauses through the locked rpc', async () => {
+    const { rpc } = mockLiveRpc();
 
     await pauseLiveTracker(runningTracker);
 
-    expect(builder.update).toHaveBeenCalledWith({ live_status: 'pause', live_duration_minutes: 11, start_live_date: null });
-    expect(builder.eq).toHaveBeenCalledWith('id', 'tracker-1');
-    expect(builder.in).toHaveBeenCalledWith('live_status', ['start', 'pause']);
+    expect(rpc).toHaveBeenCalledWith('pause_live_tracker', { target_tracker_id: 'tracker-1' });
   });
 
-  it('does not credit a sub-minute run on pause', async () => {
-    const { builder } = mockTrackersTable();
-
-    await pauseLiveTracker({ ...runningTracker, liveDurationMinutes: 5, startLiveDate: '2026-11-05T11:59:31.000Z' });
-
-    expect(builder.update).toHaveBeenCalledWith(expect.objectContaining({ live_duration_minutes: 5 }));
-  });
-
-  it('resumes from now without changing banked minutes', async () => {
-    const { builder } = mockTrackersTable();
+  it('resumes through the locked rpc', async () => {
+    const { rpc } = mockLiveRpc();
 
     await resumeLiveTracker({ ...runningTracker, liveStatus: 'pause', startLiveDate: null });
 
-    expect(builder.update).toHaveBeenCalledWith({ live_status: 'start', start_live_date: NOW.toISOString() });
-    expect(builder.in).toHaveBeenCalledWith('live_status', ['start', 'pause']);
+    expect(rpc).toHaveBeenCalledWith('resume_live_tracker', { target_tracker_id: 'tracker-1' });
+  });
+
+  it('maps a billed duration longer than the elapsed timer', async () => {
+    mockLiveRpc({
+      data: null,
+      error: {
+        message: 'duration cannot be longer than the elapsed timer',
+        code: '23514',
+        hint: 'tracker_live.duration_exceeds_elapsed'
+      },
+      status: 400
+    });
+
+    await expect(
+      finishLiveTracker({
+        tracker: runningTracker,
+        entry: { projectId: 'project-1', date: '2026-11-05', description: null, durationMinutes: 1440 }
+      })
+    ).rejects.toEqual({
+      message: content.liveErrors.durationExceedsElapsed,
+      statusCode: 400
+    });
   });
 
   it('finishes with the entry the user confirmed', async () => {
-    const { builder } = mockTrackersTable();
+    const { rpc } = mockLiveRpc();
 
     await finishLiveTracker({
       tracker: runningTracker,
       entry: { projectId: 'project-2', date: '2026-11-04', description: null, durationMinutes: 45 }
     });
 
-    expect(builder.update).toHaveBeenCalledWith({
-      live_status: 'finish',
-      live_duration_minutes: 12,
-      start_live_date: null,
-      project_id: 'project-2',
-      date: '2026-11-04',
-      description: null,
-      duration_minutes: 45
+    expect(rpc).toHaveBeenCalledWith('finish_live_tracker', {
+      target_tracker_id: 'tracker-1',
+      target_project_id: 'project-2',
+      target_date: '2026-11-04',
+      target_description: '',
+      target_duration_minutes: 45
     });
-    expect(builder.in).toHaveBeenCalledWith('live_status', ['start', 'pause']);
   });
 
-  it('deletes a brand-new timer on discard', async () => {
-    const { builder } = mockTrackersTable({ data: null, error: null, status: 204 });
+  it('discards through the locked rpc', async () => {
+    const { rpc } = mockLiveRpc();
 
     const result = await discardLiveTracker(runningTracker);
 
-    expect(builder.delete).toHaveBeenCalled();
-    expect(builder.update).not.toHaveBeenCalled();
-    expect(builder.eq).toHaveBeenCalledWith('id', 'tracker-1');
-    expect(builder.in).toHaveBeenCalledWith('live_status', ['start', 'pause']);
-    expect(result).toBe(runningTracker);
+    expect(rpc).toHaveBeenCalledWith('discard_live_tracker', { target_tracker_id: 'tracker-1' });
+    expect(result.id).toBe('tracker-1');
   });
 
-  it('restores the saved duration when discarding a continued entry', async () => {
-    const { builder } = mockTrackersTable();
-
-    await discardLiveTracker({ ...runningTracker, durationMinutes: 30, liveDurationMinutes: 30 });
-
-    expect(builder.delete).not.toHaveBeenCalled();
-    expect(builder.update).toHaveBeenCalledWith({ live_status: 'finish', live_duration_minutes: 30, start_live_date: null });
-  });
-
-  it('continues a saved entry from its existing duration', async () => {
-    const { builder } = mockTrackersTable();
+  it('continues a saved entry through the locked rpc', async () => {
+    const { rpc } = mockLiveRpc();
 
     await restartLiveTracker({ ...runningTracker, isLive: false, liveStatus: null, durationMinutes: 40, startLiveDate: null });
 
-    expect(builder.update).toHaveBeenCalledWith({
-      is_live: true,
-      live_status: 'start',
-      live_duration_minutes: 40,
-      start_live_date: NOW.toISOString()
-    });
-    expect(builder.in).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith('restart_live_tracker', { target_tracker_id: 'tracker-1' });
   });
 
-  it('normalizes a failed update to an ApiError with the response status', async () => {
-    mockTrackersTable({ data: null, error: { message: 'Permission denied' }, status: 403 });
+  it('maps a not-finished restart hint', async () => {
+    mockLiveRpc({
+      data: null,
+      error: { message: 'only a finished entry can be continued', code: '23514', hint: 'tracker_live.not_finished' },
+      status: 400
+    });
+
+    await expect(restartLiveTracker(runningTracker)).rejects.toEqual({
+      message: content.liveErrors.notFinished,
+      statusCode: 400
+    });
+  });
+
+  it('maps already-active rpc hints', async () => {
+    mockLiveRpc({
+      data: null,
+      error: { message: 'stop the running timer first', code: '23505', hint: 'tracker_live.already_active' },
+      status: 409
+    });
+
+    await expect(startLiveTracker({ projectId: 'project-1', description: null })).rejects.toEqual({
+      message: content.liveErrors.alreadyActive,
+      statusCode: 409
+    });
+  });
+
+  it('normalizes a failed pause to an ApiError with the response status', async () => {
+    mockLiveRpc({ data: null, error: { message: 'Permission denied' }, status: 403 });
 
     await expect(pauseLiveTracker(runningTracker)).rejects.toEqual({ message: 'Permission denied', statusCode: 403 });
   });
 
   it('normalizes a failed discard to an ApiError with the response status', async () => {
-    mockTrackersTable({ data: null, error: { message: 'Permission denied' }, status: 403 });
+    mockLiveRpc({ data: null, error: { message: 'Permission denied' }, status: 403 });
 
     await expect(discardLiveTracker(runningTracker)).rejects.toEqual({ message: 'Permission denied', statusCode: 403 });
   });
@@ -355,6 +366,23 @@ describe('tracker write errors', () => {
     expect(builder.eq).toHaveBeenCalledWith('id', runningTracker.id);
     expect(builder.eq).toHaveBeenCalledWith('status', 'new');
     expect(builder.select).toHaveBeenCalledWith('id');
+  });
+
+  it('explains a direct live-column write', async () => {
+    mockTrackersTable({
+      data: null,
+      error: {
+        code: '23514',
+        message: 'live timer changes go through the live tracker functions',
+        hint: 'tracker_live.direct_write'
+      },
+      status: 400
+    });
+
+    await expect(createTracker(entry)).rejects.toEqual({
+      message: content.liveErrors.directWrite,
+      statusCode: 400
+    });
   });
 
   it('explains an entry logged as already reviewed', async () => {

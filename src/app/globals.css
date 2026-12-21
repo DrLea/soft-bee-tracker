@@ -278,3 +278,74 @@
   --success-border: color-mix(in oklab, var(--electric-green) 30%, var(--background));
   --success-text: var(--electric-green);
 }
+
+/* live tracker FAB — keep in sync with extension fab.css fab-pulse / fab-arrow-glow */
+@keyframes live-fab-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 12px 32px rgb(27 28 35 / 28%),
+      0 0 0 2px #1b1c23,
+      0 0 20px rgb(195 255 0 / 50%),
+      4px 6px 22px rgb(195 255 0 / 35%);
+  }
+
+  50% {
+    transform: scale(1.04);
+    box-shadow:
+      0 14px 36px rgb(27 28 35 / 28%),
+      0 0 0 2px #1b1c23,
+      0 0 28px rgb(195 255 0 / 65%),
+      5px 8px 28px rgb(195 255 0 / 45%);
+  }
+}
+
+@keyframes live-fab-arrow-glow {
+  0%,
+  100% {
+    filter: drop-shadow(3px 4px 8px rgb(195 255 0 / 55%));
+  }
+
+  50% {
+    filter: drop-shadow(4px 6px 14px rgb(195 255 0 / 75%));
+  }
+}
+
+@keyframes live-fab-arrow-spark {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.live-fab-arrow-spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-live-fab][data-tracking='true'] {
+  animation: live-fab-pulse 1.8s ease-in-out infinite;
+}
+
+[data-live-fab][data-tracking='true'] .live-fab-arrow {
+  animation: live-fab-arrow-glow 1.8s ease-in-out infinite;
+}
+
+[data-live-fab][data-tracking='true'] .live-fab-arrow-spark {
+  opacity: 1;
+  /* 80° segment · 5° steps (smoother than width) */
+  animation: live-fab-arrow-spark 3s steps(72) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-live-fab][data-tracking='true'],
+  [data-live-fab][data-tracking='true'] .live-fab-arrow,
+  [data-live-fab][data-tracking='true'] .live-fab-arrow-spark {
+    animation: none;
+  }
+}

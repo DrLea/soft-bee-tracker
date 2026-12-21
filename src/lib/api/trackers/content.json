@@ -24,5 +24,17 @@
     "invoicedLocked": "This entry is already on an invoice and can't be changed or deleted.",
     "unexpected": "Couldn't update the review. Try again.",
     "insertReviewed": "New time entries are saved unreviewed. Save it first, then approve it."
+  },
+  "liveErrors": {
+    "alreadyActive": "Stop the running timer first.",
+    "notActive": "This timer is no longer active. Refresh and try again.",
+    "notRunning": "This timer is not running, so it can't be paused.",
+    "notPaused": "This timer is not paused, so it can't be resumed.",
+    "notFinished": "This timer is still active, so it can't be continued.",
+    "descriptionTooLong": "Description can be at most 500 characters",
+    "invalidDuration": "Duration must be between 1 and 1440 minutes",
+    "durationExceedsElapsed": "Duration can't be longer than the time this timer has run.",
+    "authRequired": "Log in to track time.",
+    "directWrite": "Use the timer controls to change a running timer."
   }
 }

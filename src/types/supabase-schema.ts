@@ -297,6 +297,60 @@ isOneToOne: true
 "create_project":
 { Args: { "manager_ids"?: (string)[],"project_client"?: string,"project_name": string,"project_note"?: string,"responsible_id": string }; Returns: string
                            },
+"discard_live_tracker":
+{ Args: { "target_tracker_id": string }; Returns: {
+              "created_at": string,
+"date": string,
+"description": string | null,
+"duration_minutes": number,
+"id": string,
+"invoice_id": string | null,
+"is_live": boolean,
+"live_duration_minutes": number,
+"live_status": Database["public"]['Enums']["tracker_live_status"] | null,
+"project_id": string,
+"review_note": string | null,
+"reviewed_at": string | null,
+"reviewed_by": string | null,
+"start_live_date": string | null,
+"status": Database["public"]['Enums']["tracker_status"],
+"transaction_id": string | null,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trackers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"finish_live_tracker":
+{ Args: { "target_date": string,"target_description": string,"target_duration_minutes": number,"target_project_id": string,"target_tracker_id": string }; Returns: {
+              "created_at": string,
+"date": string,
+"description": string | null,
+"duration_minutes": number,
+"id": string,
+"invoice_id": string | null,
+"is_live": boolean,
+"live_duration_minutes": number,
+"live_status": Database["public"]['Enums']["tracker_live_status"] | null,
+"project_id": string,
+"review_note": string | null,
+"reviewed_at": string | null,
+"reviewed_by": string | null,
+"start_live_date": string | null,
+"status": Database["public"]['Enums']["tracker_status"],
+"transaction_id": string | null,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trackers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "get_project_people":
 { Args: Record<PropertyKey, never>; Returns: {
               "email": string,"first_name": string,"id": string,"is_blocked": boolean,"is_confirmed": boolean,"last_name": string,"positions": Json,"role": Database["public"]['Enums']["user_role"]
@@ -306,7 +360,115 @@ isOneToOne: true
 { Args: { "from_date": string,"to_date": string }; Returns: {
               "minutes": number,"project_id": string,"user_id": string
             }[]
-                           }
+                           },
+"pause_live_tracker":
+{ Args: { "target_tracker_id": string }; Returns: {
+              "created_at": string,
+"date": string,
+"description": string | null,
+"duration_minutes": number,
+"id": string,
+"invoice_id": string | null,
+"is_live": boolean,
+"live_duration_minutes": number,
+"live_status": Database["public"]['Enums']["tracker_live_status"] | null,
+"project_id": string,
+"review_note": string | null,
+"reviewed_at": string | null,
+"reviewed_by": string | null,
+"start_live_date": string | null,
+"status": Database["public"]['Enums']["tracker_status"],
+"transaction_id": string | null,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trackers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"restart_live_tracker":
+{ Args: { "target_tracker_id": string }; Returns: {
+              "created_at": string,
+"date": string,
+"description": string | null,
+"duration_minutes": number,
+"id": string,
+"invoice_id": string | null,
+"is_live": boolean,
+"live_duration_minutes": number,
+"live_status": Database["public"]['Enums']["tracker_live_status"] | null,
+"project_id": string,
+"review_note": string | null,
+"reviewed_at": string | null,
+"reviewed_by": string | null,
+"start_live_date": string | null,
+"status": Database["public"]['Enums']["tracker_status"],
+"transaction_id": string | null,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trackers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"resume_live_tracker":
+{ Args: { "target_tracker_id": string }; Returns: {
+              "created_at": string,
+"date": string,
+"description": string | null,
+"duration_minutes": number,
+"id": string,
+"invoice_id": string | null,
+"is_live": boolean,
+"live_duration_minutes": number,
+"live_status": Database["public"]['Enums']["tracker_live_status"] | null,
+"project_id": string,
+"review_note": string | null,
+"reviewed_at": string | null,
+"reviewed_by": string | null,
+"start_live_date": string | null,
+"status": Database["public"]['Enums']["tracker_status"],
+"transaction_id": string | null,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trackers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"start_live_tracker":
+{ Args: { "target_description"?: string,"target_project_id": string }; Returns: {
+              "created_at": string,
+"date": string,
+"description": string | null,
+"duration_minutes": number,
+"id": string,
+"invoice_id": string | null,
+"is_live": boolean,
+"live_duration_minutes": number,
+"live_status": Database["public"]['Enums']["tracker_live_status"] | null,
+"project_id": string,
+"review_note": string | null,
+"reviewed_at": string | null,
+"reviewed_by": string | null,
+"start_live_date": string | null,
+"status": Database["public"]['Enums']["tracker_status"],
+"transaction_id": string | null,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trackers"
+        isOneToOne: true
+        isSetofReturn: false
+      } }
           }
           Enums: {
             "leave_status": "pending"|"approved"|"rejected"|"cancelled","leave_type": "vacation"|"sick_leave","project_status": "active"|"archived","project_type": "fixed_price"|"non_profit"|"time_material","tracker_live_status": "finish"|"pause"|"start","tracker_review_action": "approved"|"rejected"|"undone","tracker_status": "approved"|"new"|"rejected","user_role": "worker"|"manager"|"admin"

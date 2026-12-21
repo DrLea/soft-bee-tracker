@@ -122,7 +122,17 @@ const REVIEW_ERROR_MESSAGES: Record<string, string> = {
   'tracker_review.reason_too_long': content.reviewErrors.reasonTooLong,
   'tracker_review.reviewed_locked': content.reviewErrors.reviewedLocked,
   'tracker_review.insert_reviewed': content.reviewErrors.insertReviewed,
-  'invoice.entry_locked': content.reviewErrors.invoicedLocked
+  'invoice.entry_locked': content.reviewErrors.invoicedLocked,
+  'tracker_live.already_active': content.liveErrors.alreadyActive,
+  'tracker_live.not_active': content.liveErrors.notActive,
+  'tracker_live.not_running': content.liveErrors.notRunning,
+  'tracker_live.not_paused': content.liveErrors.notPaused,
+  'tracker_live.not_finished': content.liveErrors.notFinished,
+  'tracker_live.description_too_long': content.liveErrors.descriptionTooLong,
+  'tracker_live.invalid_duration': content.liveErrors.invalidDuration,
+  'tracker_live.duration_exceeds_elapsed': content.liveErrors.durationExceedsElapsed,
+  'tracker_live.auth_required': content.liveErrors.authRequired,
+  'tracker_live.direct_write': content.liveErrors.directWrite
 };
 
 export interface TrackerDatabaseError {

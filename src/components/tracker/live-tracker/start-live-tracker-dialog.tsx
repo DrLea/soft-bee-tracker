@@ -5,6 +5,7 @@ import { PlayIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useController, useForm } from 'react-hook-form';
 
+import { LiveTrackerFabButton } from '@components/tracker/live-tracker/live-tracker-fab-button';
 import { ProjectSelect } from '@components/tracker/project-select/project-select';
 import { Button } from '@ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@ui/dialog';
@@ -69,17 +70,8 @@ export function StartLiveTrackerDialog() {
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange} disablePointerDismissal={isBusy}>
       <DialogTrigger
-        render={
-          <Button
-            size='icon'
-            aria-label={content.startDialog.triggerButton}
-            title={content.startDialog.triggerButton}
-            className='bg-deep-teal hover:bg-deep-teal/90 size-12 rounded-full text-white shadow-lg'
-          />
-        }
-      >
-        <PlayIcon className='size-4.5 translate-x-px fill-current' />
-      </DialogTrigger>
+        render={<LiveTrackerFabButton aria-label={content.startDialog.triggerButton} title={content.startDialog.triggerButton} />}
+      />
 
       <DialogContent className='sm:max-w-lg' showCloseButton={!isBusy}>
         <DialogHeader>

@@ -1,6 +1,6 @@
 begin;
 
-select plan(19);
+select plan(19); -- includes one insert of a second paused timer after the first is finished
 
 -- the deadline: 23:59:59 utc+2 (21:59:59 utc) on the 5th of the next month
 select ok(
@@ -35,12 +35,10 @@ values
   ('00000000-0000-0000-0000-00000000dc02', current_date, 60,
    '00000000-0000-0000-0000-000000000b01', '00000000-0000-0000-0000-000000000a03');
 
--- paused live timers the worker forgot until their month closed
+-- one paused live timer left in a closed month (only one active live timer is allowed per user)
 insert into public.trackers (id, date, duration_minutes, is_live, live_status, live_duration_minutes, project_id, user_id)
 values
   ('00000000-0000-0000-0000-00000000dc03', (select day from closed_entry), 0, true, 'pause', 30,
-   '00000000-0000-0000-0000-000000000b01', '00000000-0000-0000-0000-000000000a03'),
-  ('00000000-0000-0000-0000-00000000dc04', (select day from closed_entry), 0, true, 'pause', 30,
    '00000000-0000-0000-0000-000000000b01', '00000000-0000-0000-0000-000000000a03');
 
 select is(
@@ -97,26 +95,47 @@ select lives_ok(
 );
 
 select lives_ok(
-  $$update public.trackers set live_status = 'start', start_live_date = now() where id = '00000000-0000-0000-0000-00000000dc03'$$,
+  $$select public.resume_live_tracker('00000000-0000-0000-0000-00000000dc03')$$,
   'staff can resume a live timer left in a closed month'
 );
 
 select throws_ok(
-  $$update public.trackers set is_live = true, live_status = 'finish', duration_minutes = 30
-    where id = '00000000-0000-0000-0000-00000000dc03'$$,
+  $$select public.finish_live_tracker(
+      '00000000-0000-0000-0000-00000000dc03',
+      '00000000-0000-0000-0000-000000000b01',
+      (select day from closed_entry),
+      'closed',
+      30
+    )$$,
   '42501',
   null,
   'staff cannot finish a live timer into a closed month'
 );
 
 select lives_ok(
-  $$update public.trackers set live_status = 'finish', date = current_date, duration_minutes = 30
-    where id = '00000000-0000-0000-0000-00000000dc03'$$,
+  $$select public.finish_live_tracker(
+      '00000000-0000-0000-0000-00000000dc03',
+      '00000000-0000-0000-0000-000000000b01',
+      current_date,
+      'open',
+      30
+    )$$,
   'staff can finish a live timer from a closed month into an open month'
 );
 
+-- trusted session can seed a second forgotten timer after the first is finished
+reset role;
+-- reset role keeps jwt claims; clear them so auth.uid() is null and the closed-month guard allows the seed
+select set_config('request.jwt.claims', '', true);
+insert into public.trackers (id, date, duration_minutes, is_live, live_status, live_duration_minutes, project_id, user_id)
+values
+  ('00000000-0000-0000-0000-00000000dc04', (select day from closed_entry), 0, true, 'pause', 30,
+   '00000000-0000-0000-0000-000000000b01', '00000000-0000-0000-0000-000000000a03');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000a03","role":"authenticated","user_role":"worker"}', true);
+
 select lives_ok(
-  $$delete from public.trackers where id = '00000000-0000-0000-0000-00000000dc04'$$,
+  $$select public.discard_live_tracker('00000000-0000-0000-0000-00000000dc04')$$,
   'staff can discard a live timer left in a closed month'
 );
 

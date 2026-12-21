@@ -3,13 +3,10 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { format } from 'date-fns';
-
 import { crewKeys } from '@/lib/api/crew/queries';
 import {
   isTrackerStatusChangedError,
   mapCreateTrackerInputToRow,
-  mapStartLiveTrackerInputToRow,
   mapTrackerReviewErrorToApiError,
   mapTrackerWriteErrorToApiError,
   mapTrackerRowToTracker,
@@ -27,7 +24,6 @@ import type {
   TrackerStatus,
   UpdateTrackerInput
 } from '@/lib/api/trackers/types';
-import { getLiveElapsedMinutes, getLiveWholeMinutes } from '@/lib/tracker/live-tracker';
 import { createBrowserClient } from '@/lib/supabase/client';
 import type { ApiError } from '@/types/api-error';
 import content from './content.json';
@@ -69,73 +65,77 @@ export function useCreateTracker(options?: UseTrackerMutationOptions) {
 
 export async function startLiveTracker(input: StartLiveTrackerInput): Promise<Tracker> {
   const supabase = createBrowserClient();
-  const startedAt = new Date();
-  const { data, error, status } = await supabase
-    .from('trackers')
-    .insert(mapStartLiveTrackerInputToRow(input, startedAt, format(startedAt, 'yyyy-MM-dd')))
-    .select(TRACKER_COLUMNS)
-    .single();
+  const { data, error, status } = await supabase.rpc('start_live_tracker', {
+    target_project_id: input.projectId,
+    target_description: input.description ?? undefined
+  });
 
   if (error) {
     throw mapTrackerWriteErrorToApiError(error, status);
   }
 
-  return mapTrackerRowToTracker(data);
+  return mapLiveTrackerRpcResult(data, status);
 }
 
-export function pauseLiveTracker(tracker: Tracker): Promise<Tracker> {
-  return updateLiveTracker(tracker.id, {
-    live_status: 'pause',
-    live_duration_minutes: getLiveWholeMinutes(tracker, new Date()),
-    start_live_date: null
-  });
+export async function pauseLiveTracker(tracker: Tracker): Promise<Tracker> {
+  const supabase = createBrowserClient();
+  const { data, error, status } = await supabase.rpc('pause_live_tracker', { target_tracker_id: tracker.id });
+
+  if (error) {
+    throw mapTrackerWriteErrorToApiError(error, status);
+  }
+
+  return mapLiveTrackerRpcResult(data, status);
 }
 
-export function resumeLiveTracker(tracker: Tracker): Promise<Tracker> {
-  return updateLiveTracker(tracker.id, {
-    live_status: 'start',
-    start_live_date: new Date().toISOString()
-  });
+export async function resumeLiveTracker(tracker: Tracker): Promise<Tracker> {
+  const supabase = createBrowserClient();
+  const { data, error, status } = await supabase.rpc('resume_live_tracker', { target_tracker_id: tracker.id });
+
+  if (error) {
+    throw mapTrackerWriteErrorToApiError(error, status);
+  }
+
+  return mapLiveTrackerRpcResult(data, status);
 }
 
-export function finishLiveTracker({ tracker, entry }: FinishLiveTrackerInput): Promise<Tracker> {
-  return updateLiveTracker(tracker.id, {
-    live_status: 'finish',
-    live_duration_minutes: getLiveElapsedMinutes(tracker, new Date()),
-    start_live_date: null,
-    project_id: entry.projectId,
-    date: entry.date,
-    description: entry.description,
-    duration_minutes: entry.durationMinutes
+export async function finishLiveTracker({ tracker, entry }: FinishLiveTrackerInput): Promise<Tracker> {
+  const supabase = createBrowserClient();
+  const { data, error, status } = await supabase.rpc('finish_live_tracker', {
+    target_tracker_id: tracker.id,
+    target_project_id: entry.projectId,
+    target_date: entry.date,
+    target_description: entry.description ?? '',
+    target_duration_minutes: entry.durationMinutes
   });
+
+  if (error) {
+    throw mapTrackerWriteErrorToApiError(error, status);
+  }
+
+  return mapLiveTrackerRpcResult(data, status);
 }
 
 export async function discardLiveTracker(tracker: Tracker): Promise<Tracker> {
-  if (tracker.durationMinutes > 0) {
-    return updateLiveTracker(tracker.id, {
-      live_status: 'finish',
-      live_duration_minutes: tracker.durationMinutes,
-      start_live_date: null
-    });
-  }
-
   const supabase = createBrowserClient();
-  const { error, status } = await supabase.from('trackers').delete().eq('id', tracker.id).in('live_status', ['start', 'pause']);
+  const { data, error, status } = await supabase.rpc('discard_live_tracker', { target_tracker_id: tracker.id });
 
   if (error) {
     throw mapTrackerWriteErrorToApiError(error, status);
   }
 
-  return tracker;
+  return mapLiveTrackerRpcResult(data, status);
 }
 
 export async function restartLiveTracker(tracker: Tracker): Promise<Tracker> {
-  return updateTrackerRow(tracker.id, {
-    is_live: true,
-    live_status: 'start',
-    live_duration_minutes: tracker.durationMinutes,
-    start_live_date: new Date().toISOString()
-  });
+  const supabase = createBrowserClient();
+  const { data, error, status } = await supabase.rpc('restart_live_tracker', { target_tracker_id: tracker.id });
+
+  if (error) {
+    throw mapTrackerWriteErrorToApiError(error, status);
+  }
+
+  return mapLiveTrackerRpcResult(data, status);
 }
 
 export function updateTracker({ trackerId, entry }: UpdateTrackerInput): Promise<Tracker> {
@@ -209,18 +209,9 @@ async function updateTrackerRow(trackerId: string, changes: UpdateTrackerRow): P
   return mapTrackerRowToTracker(data);
 }
 
-async function updateLiveTracker(trackerId: string, changes: UpdateTrackerRow): Promise<Tracker> {
-  const supabase = createBrowserClient();
-  const { data, error, status } = await supabase
-    .from('trackers')
-    .update(changes)
-    .eq('id', trackerId)
-    .in('live_status', ['start', 'pause'])
-    .select(TRACKER_COLUMNS)
-    .single();
-
-  if (error) {
-    throw mapTrackerWriteErrorToApiError(error, status);
+function mapLiveTrackerRpcResult(data: Parameters<typeof mapTrackerRowToTracker>[0] | null, status: number): Tracker {
+  if (!data) {
+    throw { message: content.liveErrors.notActive, statusCode: status || 404 } satisfies ApiError;
   }
 
   return mapTrackerRowToTracker(data);
