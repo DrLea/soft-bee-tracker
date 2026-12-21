@@ -17,17 +17,17 @@ import { isLiveTrackerActive } from '@/lib/tracker/live-tracker';
 import { sumMinutesByDate, toDateKey } from '@/lib/tracker/tracker-days';
 import { buildTrackerHref, parseTrackerParams, type SummaryPeriod } from '@/lib/tracker/tracker-summary';
 
-export function TrackerWorkspace({ header }: TrackerWorkspaceProps) {
+export function TrackerWorkspace({ header, isReadOnly }: TrackerWorkspaceProps) {
   const isClient = useSyncExternalStore(subscribeNoop, getClientSnapshot, getServerSnapshot);
 
   if (!isClient) {
     return <TrackerWorkspaceSkeleton header={header} />;
   }
 
-  return <TrackerWorkspaceContent header={header} />;
+  return <TrackerWorkspaceContent header={header} isReadOnly={isReadOnly} />;
 }
 
-function TrackerWorkspaceContent({ header }: TrackerWorkspaceProps) {
+function TrackerWorkspaceContent({ header, isReadOnly }: TrackerWorkspaceProps) {
   const searchParams = useSearchParams();
   const [today] = useState(() => new Date());
   const { date: selectedDate, period } = parseTrackerParams(searchParams, today);
@@ -76,6 +76,7 @@ function TrackerWorkspaceContent({ header }: TrackerWorkspaceProps) {
             isLoading={isLoading}
             error={error}
             onRetry={handleRetry}
+            isReadOnly={isReadOnly}
           />
         </div>
       </div>
@@ -89,6 +90,7 @@ function TrackerWorkspaceContent({ header }: TrackerWorkspaceProps) {
             isLoading={leaveRequestsQuery.isLoading || leaveAllowancesQuery.isLoading}
             error={leaveRequestsQuery.error ?? leaveAllowancesQuery.error}
             onRetry={handleLeaveRetry}
+            isReadOnly={isReadOnly}
           />
         </div>
         <TrackerSummary
@@ -128,4 +130,5 @@ function getServerSnapshot(): boolean {
 
 interface TrackerWorkspaceProps {
   header: ReactNode;
+  isReadOnly: boolean;
 }

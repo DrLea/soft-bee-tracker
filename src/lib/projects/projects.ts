@@ -6,8 +6,9 @@ import type { ProjectPerson } from '@/lib/api/users';
 import { getFullName, toSafeExternalUrl } from '@/lib/crew/crew';
 import { getTrackerMinutes } from '@/lib/tracker/tracker-days';
 
-export function getProjectsPermissions(role: UserRole): ProjectsPermissions {
-  return PROJECTS_PERMISSIONS[role];
+export function getProjectsPermissions(role: UserRole, isReadOnly = false): ProjectsPermissions {
+  // staff can change nothing on this page, which is what a read-only viewer gets too
+  return PROJECTS_PERMISSIONS[isReadOnly ? 'worker' : role];
 }
 
 // Admin owns the whole space; a manager manages every project they are responsible for or
@@ -15,14 +16,15 @@ export function getProjectsPermissions(role: UserRole): ProjectsPermissions {
 export function getProjectAccess(project: ProjectRecord, viewer: ProjectViewer): ProjectAccess {
   const isAdmin = viewer.role === 'admin';
   const isProjectManager = viewer.role === 'manager' && (project.managerId === viewer.id || project.memberIds.includes(viewer.id));
-  const canEdit = isAdmin || isProjectManager;
+  const isResponsible = isAdmin || isProjectManager;
+  const canEdit = isResponsible && !viewer.isReadOnly;
 
   return {
     canEdit,
     editableFields: canEdit ? PROJECT_FIELDS : [],
     canManageMembers: canEdit,
     canChangeStatus: canEdit,
-    canViewTeamTime: canEdit
+    canViewTeamTime: isResponsible
   };
 }
 
@@ -340,6 +342,8 @@ export type DescriptionBlock = { type: 'paragraph'; text: string } | { type: 'li
 export interface ProjectViewer {
   id: string;
   role: UserRole;
+  // a bot session: it views what its owner views, and changes nothing
+  isReadOnly?: boolean;
 }
 
 export interface ProjectsPermissions {

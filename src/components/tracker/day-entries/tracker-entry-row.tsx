@@ -21,11 +21,12 @@ export function TrackerEntryRow({
   isPlayPending,
   onEdit,
   onDelete,
-  onPlay
+  onPlay,
+  isReadOnly
 }: TrackerEntryRowProps) {
   const isActiveTimer = isLiveTrackerActive(tracker);
   const isClosed = !isEntryDateOpen(tracker.date, now);
-  const isEditable = tracker.status === 'new' && !isActiveTimer && !isClosed;
+  const isEditable = !isReadOnly && tracker.status === 'new' && !isActiveTimer && !isClosed;
 
   function handleEditClick() {
     onEdit(tracker);
@@ -137,4 +138,5 @@ interface TrackerEntryRowProps {
   onEdit: (tracker: Tracker) => void;
   onDelete: (tracker: Tracker) => void;
   onPlay: (tracker: Tracker) => void;
+  isReadOnly: boolean;
 }

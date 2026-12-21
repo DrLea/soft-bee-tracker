@@ -94,14 +94,16 @@
   },
   "password": {
     "title": "Change password",
-    "description": "Choose a new password. You stay signed in on this device.",
+    "description": "Enter your current password, then choose a new one. You stay signed in on this device.",
+    "currentLabel": "Current password",
     "newLabel": "New password",
     "confirmLabel": "Confirm new password",
     "placeholder": "••••••••",
     "cancelButton": "Cancel",
     "saveButton": "Change password",
     "savingButton": "Saving…",
-    "saved": "Password changed"
+    "saved": "Password changed",
+    "botWarning": "Your bot stops working until you reset its password from Bot access."
   },
   "projects": {
     "title": "My projects",
@@ -126,5 +128,51 @@
     "trackTime": "Track time",
     "viewReport": "View report",
     "editProject": "Edit project"
+  },
+  "bot": {
+    "title": "Bot access",
+    "description": "A read-only account that sees what you see, for scripts and assistants. It can't change anything.",
+    "createButton": "Create bot",
+    "creatingButton": "Creating…",
+    "loginLabel": "Bot login",
+    "createdOn": "Created {date}",
+    "lastSignIn": "Last login {date}",
+    "neverSignedIn": "Never logged in",
+    "lastSignInUnavailable": "Last login unavailable",
+    "resetButton": "Reset password",
+    "revokeButton": "Revoke",
+    "resetDialog": {
+      "title": "Reset the bot's password",
+      "description": "Nothing changes until you press Apply new password. Then the old password stops working, so copy the new one first: it isn't shown again.",
+      "newPasswordLabel": "New password",
+      "confirmButton": "Apply new password",
+      "cancelButton": "Cancel",
+      "resettingButton": "Resetting…"
+    },
+    "revokeDialog": {
+      "title": "Revoke this bot?",
+      "description": "It loses access right away. This can't be undone, but you can create a new bot.",
+      "confirmButton": "Revoke bot"
+    },
+    "credentials": {
+      "emailLabel": "Email",
+      "passwordLabel": "Password",
+      "copyEmail": "Copy email",
+      "copyPassword": "Copy password",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the text and copy it yourself."
+    },
+    "newBot": {
+      "title": "New bot",
+      "description": "Nothing is created until you press Create bot. Copy the password first: it isn't shown again.",
+      "emailHint": "Any address that isn't in use. The bot signs in with its password only.",
+      "cancelButton": "Cancel"
+    },
+    "created": "Bot created",
+    "revoked": "Bot revoked",
+    "passwordReset": "Bot password changed",
+    "requestFailed": "We couldn't update your bot. Try again in a moment.",
+    "currentPasswordLabel": "Your current password",
+    "currentPasswordHint": "Confirms it's you before the bot gets a password."
   }
 }

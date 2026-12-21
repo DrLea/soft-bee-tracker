@@ -24,7 +24,7 @@ export function ProfileSummaryCard({ profile }: ProfileSummaryCardProps) {
           {profile.avatarUrl ? <AvatarImage src={profile.avatarUrl} alt={name} /> : null}
           <AvatarFallback className='text-3xl font-semibold'>{getUserAvatarFallback(profile)}</AvatarFallback>
         </Avatar>
-        <ChangePhotoDialog profile={profile} />
+        {profile.isBot ? null : <ChangePhotoDialog profile={profile} />}
         <div className='flex min-w-0 flex-col items-center gap-2'>
           <h2 className='text-xl font-semibold tracking-tight break-words'>{name}</h2>
           <p className='text-muted-foreground text-sm break-all'>@{profile.username}</p>
@@ -54,10 +54,12 @@ export function ProfileSummaryCard({ profile }: ProfileSummaryCardProps) {
 
       <p className='text-muted-foreground text-xs'>{content.summary.managedHint}</p>
 
-      <div className='flex flex-col gap-2 border-t pt-5'>
-        <h3 className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>{content.summary.security}</h3>
-        <ChangePasswordDialog />
-      </div>
+      {profile.isBot ? null : (
+        <div className='flex flex-col gap-2 border-t pt-5'>
+          <h3 className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>{content.summary.security}</h3>
+          <ChangePasswordDialog />
+        </div>
+      )}
     </section>
   );
 }

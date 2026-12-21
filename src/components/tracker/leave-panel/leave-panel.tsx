@@ -23,7 +23,7 @@ import type { LeaveRequestFormValues } from '@/lib/schemas/leave-request-form.sc
 import type { ApiError } from '@/types/api-error';
 import content from '../content.json';
 
-export function LeavePanel({ requests, allowances, today, isLoading, error, onRetry }: LeavePanelProps) {
+export function LeavePanel({ requests, allowances, today, isLoading, error, onRetry, isReadOnly }: LeavePanelProps) {
   const createLeaveRequest = useCreateLeaveRequest();
 
   async function handleRequestLeave(values: LeaveRequestFormValues) {
@@ -32,16 +32,16 @@ export function LeavePanel({ requests, allowances, today, isLoading, error, onRe
 
   return (
     <section aria-label={content.leave.label} className='bg-card flex flex-col gap-4 rounded-2xl border p-4 sm:p-5'>
-      <RequestLeaveDialog onSubmit={handleRequestLeave} />
+      {isReadOnly ? null : <RequestLeaveDialog onSubmit={handleRequestLeave} />}
 
       {isLoading ? <LeavePanelSkeleton /> : null}
       {!isLoading && error ? <ErrorState error={error} title={content.leave.loadError} onRetry={onRetry} className='py-6' /> : null}
-      {!isLoading && !error ? <LeaveOverview requests={requests} allowances={allowances} today={today} /> : null}
+      {!isLoading && !error ? <LeaveOverview requests={requests} allowances={allowances} today={today} isReadOnly={isReadOnly} /> : null}
     </section>
   );
 }
 
-function LeaveOverview({ requests, allowances, today }: LeaveOverviewProps) {
+function LeaveOverview({ requests, allowances, today, isReadOnly }: LeaveOverviewProps) {
   const balances = computeLeaveBalances(allowances, requests, today.getFullYear());
   const todayKey = format(today, 'yyyy-MM-dd');
   const openRequests = requests
@@ -61,7 +61,7 @@ function LeaveOverview({ requests, allowances, today }: LeaveOverviewProps) {
           <h3 className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>{content.leave.requestsTitle}</h3>
           <ul className='flex flex-col gap-2'>
             {openRequests.map((request) => (
-              <RequestRow key={request.id} request={request} />
+              <RequestRow key={request.id} request={request} isReadOnly={isReadOnly} />
             ))}
           </ul>
         </div>
@@ -95,7 +95,7 @@ function BalanceRow({ label, balance }: BalanceRowProps) {
   );
 }
 
-function RequestRow({ request }: { request: LeaveRequest }) {
+function RequestRow({ request, isReadOnly }: RequestRowProps) {
   const cancelLeaveRequest = useCancelLeaveRequest();
   const days = countLeaveWorkingDays(request.startDate, request.endDate);
   const label = formatText(content.leave.cancelRequest, {
@@ -117,7 +117,7 @@ function RequestRow({ request }: { request: LeaveRequest }) {
       </div>
       <div className='flex shrink-0 items-center gap-1'>
         <Badge variant={STATUS_BADGE_VARIANT[request.status]}>{content.leave.status[request.status]}</Badge>
-        {request.status === 'pending' ? (
+        {!isReadOnly && request.status === 'pending' ? (
           <Button
             variant='ghost'
             size='icon-sm'
@@ -166,12 +166,19 @@ interface LeavePanelProps {
   isLoading: boolean;
   error: ApiError | null;
   onRetry: () => void;
+  isReadOnly: boolean;
 }
 
 interface LeaveOverviewProps {
   requests: LeaveRequest[];
   allowances: LeaveAllowance[];
   today: Date;
+  isReadOnly: boolean;
+}
+
+interface RequestRowProps {
+  request: LeaveRequest;
+  isReadOnly: boolean;
 }
 
 interface BalanceRowProps {

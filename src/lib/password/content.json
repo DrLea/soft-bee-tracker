@@ -1,0 +1,8 @@
+{
+  "weakPassword": {
+    "length": "Use a longer password: at least 8 characters.",
+    "characters": "Use lowercase and uppercase letters, a number and a symbol.",
+    "pwned": "This password has appeared in a data breach. Choose a different one.",
+    "fallback": "This password is too weak. Choose a stronger one."
+  }
+}

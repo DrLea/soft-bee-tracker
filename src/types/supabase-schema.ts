@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "invoice_lines": {
+            "bot_accounts": {
+                  Row: {
+                    "bot_id": string,"created_at": string,"login_email": string,"owner_id": string | null,"revoked_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bot_id": string,"created_at"?: string,"login_email": string,"owner_id"?: string | null,"revoked_at"?: string | null
+                  }
+                  Update: {
+                    "bot_id"?: string,"created_at"?: string,"login_email"?: string,"owner_id"?: string | null,"revoked_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bot_accounts_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"invoice_lines": {
                   Row: {
                     "amount": number,"billing_rate": number,"developer_name": string,"hours": number,"id": string,"invoice_id": string,"minutes": number,"user_id": string | null
                   }
@@ -291,7 +311,10 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "create_invoice":
+            "check_user_password":
+{ Args: { "candidate": string,"target_user_id": string }; Returns: string
+                           },
+"create_invoice":
 { Args: { "period_end": string,"period_start": string,"target_project_id": string }; Returns: string
                            },
 "create_project":

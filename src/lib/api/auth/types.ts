@@ -26,6 +26,8 @@ export interface UserProfile {
   timeZone: string | null;
   isConfirmed: boolean;
   isBlocked: boolean;
+  // a read-only bot session: every other field is its owner's
+  isBot: boolean;
 }
 
 export interface SignInRequest {
@@ -69,6 +71,18 @@ export interface RequestEmailChangeRequest {
 export interface UpdatePasswordRequest {
   password: string;
 }
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  password: string;
+}
+
+// wrong-password and throttled refer to the current password
+export type ChangePasswordResult =
+  | { status: 'success' }
+  | { status: 'failed'; message: string; code?: 'wrong-password' | 'throttled' }
+  // the session was revoked or blocked mid-use; load signOutPath as a full page
+  | { status: 'signed-out'; message: string; signOutPath: string };
 
 export interface SignUpMetadata {
   username: string;

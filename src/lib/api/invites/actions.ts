@@ -117,7 +117,9 @@ async function getInviter(): Promise<Inviter> {
   const state = await resolveSessionProfile();
 
   if (state.kind === 'active') {
-    return { kind: 'active', role: session.role };
+    // a bot carries its owner's role claim and this action writes with the service key,
+    // past rls, so a bot gets no inviting role here
+    return { kind: 'active', role: state.profile.isBot ? null : session.role };
   }
 
   return state;

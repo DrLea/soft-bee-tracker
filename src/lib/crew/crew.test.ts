@@ -353,3 +353,22 @@ describe('getTrackerReviewRange', () => {
     expect(getTrackerReviewRange(new Date(2027, 0, 3))).toEqual({ start: '2026-12-01', end: '2027-01-31' });
   });
 });
+
+describe('read-only crew viewer', () => {
+  it('keeps what an admin sees and drops what an admin can do', () => {
+    expect(getCrewPermissions('admin', true)).toEqual({
+      canViewCrew: true,
+      canInvite: false,
+      canManageMembers: false,
+      canReviewLeave: false,
+      // the time list stays visible; canReviewTracker withholds its actions
+      canReviewTime: true
+    });
+  });
+
+  it('cannot review a time entry, whatever the role', () => {
+    const tracker = { userId: 'member', isLive: false, liveStatus: null };
+
+    expect(canReviewTracker({ tracker, ownerRole: 'worker', viewer: { id: 'admin', role: 'admin', isReadOnly: true } })).toBe(false);
+  });
+});

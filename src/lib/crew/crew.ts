@@ -9,8 +9,12 @@ import type { Tracker } from '@/lib/api/trackers';
 import { isLiveTrackerActive } from '@/lib/tracker/live-tracker';
 import { getPeriodRange, type DateKeyRange } from '@/lib/tracker/tracker-summary';
 
-export function getCrewPermissions(role: UserRole): CrewPermissions {
-  return CREW_PERMISSIONS[role];
+export function getCrewPermissions(role: UserRole, isReadOnly = false): CrewPermissions {
+  const permissions = CREW_PERMISSIONS[role];
+
+  // a bot sees what its owner sees but can act on nothing. canReviewTime stays: it shows
+  // the time list, and canReviewTracker withholds the actions in it
+  return isReadOnly ? { ...permissions, canInvite: false, canManageMembers: false, canReviewLeave: false } : permissions;
 }
 
 // managers and admins see everyone, the same scope rls gives them on profiles,
@@ -177,7 +181,7 @@ export function canReviewLeaveRequest(request: Pick<CrewLeaveRequest, 'memberId'
 // which projects a manager may review is left to rls: they only receive those entries.
 // an unknown owner role fails closed for managers, like the trigger does
 export function canReviewTracker({ tracker, ownerRole, viewer }: CanReviewTrackerInput): boolean {
-  if (isLiveTrackerActive(tracker)) {
+  if (viewer.isReadOnly || isLiveTrackerActive(tracker)) {
     return false;
   }
 

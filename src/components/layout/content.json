@@ -21,6 +21,7 @@
     "profile": "Profile",
     "logOut": "Log out"
   },
+  "readOnlyBanner": "Read-only bot of {name}. You can look around, but not change anything.",
   "themeToggle": {
     "label": "Toggle theme"
   },

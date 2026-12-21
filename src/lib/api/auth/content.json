@@ -5,5 +5,11 @@
   "passwordChanged": "Password changed! You can now log in.",
   "sessionExpired": "Your session has expired. Please sign in again.",
   "usernameTaken": "That username is already taken.",
-  "accessMissing": "Your account access could not be loaded. Please contact an administrator."
+  "accessMissing": "Your account access could not be loaded. Please contact an administrator.",
+  "botUnavailable": "This bot can't sign in. It was revoked, or its owner's account is blocked.",
+  "botPasswordChange": "A bot can't change its password.",
+  "wrongCurrentPassword": "Your current password is incorrect.",
+  "currentPasswordThrottled": "Too many attempts. Try again in a few minutes.",
+  "invalidPasswordInput": "Check your current and new password.",
+  "passwordChangeFailed": "We couldn't change your password. Try again in a moment."
 }

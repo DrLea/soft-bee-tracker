@@ -45,6 +45,8 @@ export function ProfileForm({ profile }: ProfileFormProps) {
   const { isLeavePending, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty);
 
   const isBusy = updateProfile.isPending;
+  // a bot sees its owner's details and cannot save them
+  const isLocked = isBusy || profile.isBot;
   const position = getProfilePosition(profile);
 
   function handleProfileSubmit(values: ProfileFormValues) {
@@ -100,7 +102,7 @@ export function ProfileForm({ profile }: ProfileFormProps) {
                   type={field.type ?? 'text'}
                   autoComplete={field.autoComplete}
                   placeholder={field.placeholder}
-                  disabled={isBusy}
+                  disabled={isLocked}
                   aria-invalid={Boolean(errors[field.name])}
                   {...register(field.name)}
                 />
@@ -110,11 +112,11 @@ export function ProfileForm({ profile }: ProfileFormProps) {
             <FormField
               label={content.form.emailLabel}
               htmlFor='email'
-              description={pendingEmail ? formatText(content.form.emailPending, { email: pendingEmail }) : content.form.emailDescription}
+              description={profile.isBot ? undefined : getEmailDescription(pendingEmail)}
             >
               <div className='relative'>
                 <Input id='email' type='email' value={profile.email} readOnly disabled className='pr-10' />
-                <ChangeEmailDialog currentEmail={profile.email} />
+                {profile.isBot ? null : <ChangeEmailDialog currentEmail={profile.email} />}
               </div>
             </FormField>
 
@@ -134,11 +136,11 @@ export function ProfileForm({ profile }: ProfileFormProps) {
                 id='timeZone'
                 value={timeZoneField.value}
                 detectedTimeZone={deviceTimeZone}
-                isDisabled={isBusy}
+                isDisabled={isLocked}
                 isInvalid={Boolean(errors.timeZone)}
                 onChange={timeZoneField.onChange}
               />
-              {deviceTimeZone && timeZoneField.value !== deviceTimeZone ? (
+              {!profile.isBot && deviceTimeZone && timeZoneField.value !== deviceTimeZone ? (
                 <Button
                   type='button'
                   variant='link'
@@ -154,19 +156,21 @@ export function ProfileForm({ profile }: ProfileFormProps) {
           </FieldGroup>
         </CardContent>
 
-        <CardFooter className='flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end'>
-          {isDirty ? (
-            <p role='status' className='text-muted-foreground text-sm sm:mr-auto'>
-              {content.form.unsavedHint}
-            </p>
-          ) : null}
-          <Button type='button' variant='outline' disabled={!isDirty || isBusy} onClick={handleDiscardClick}>
-            {content.form.discardButton}
-          </Button>
-          <Button type='submit' disabled={!isDirty || isBusy}>
-            {isBusy ? content.form.savingButton : content.form.saveButton}
-          </Button>
-        </CardFooter>
+        {profile.isBot ? null : (
+          <CardFooter className='flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end'>
+            {isDirty ? (
+              <p role='status' className='text-muted-foreground text-sm sm:mr-auto'>
+                {content.form.unsavedHint}
+              </p>
+            ) : null}
+            <Button type='button' variant='outline' disabled={!isDirty || isBusy} onClick={handleDiscardClick}>
+              {content.form.discardButton}
+            </Button>
+            <Button type='submit' disabled={!isDirty || isBusy}>
+              {isBusy ? content.form.savingButton : content.form.saveButton}
+            </Button>
+          </CardFooter>
+        )}
       </form>
 
       <ConfirmDialog
@@ -180,6 +184,10 @@ export function ProfileForm({ profile }: ProfileFormProps) {
       />
     </Card>
   );
+}
+
+function getEmailDescription(pendingEmail: string | null | undefined): string {
+  return pendingEmail ? formatText(content.form.emailPending, { email: pendingEmail }) : content.form.emailDescription;
 }
 
 function buildProfileFormValues(profile: UserProfile): ProfileFormValues {

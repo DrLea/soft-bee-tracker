@@ -19,7 +19,7 @@ export default async function MemberProfilePage({ params, searchParams }: Member
     redirect(ROUTES.PROFILE);
   }
 
-  const permissions = getCrewPermissions(profile.role);
+  const permissions = getCrewPermissions(profile.role, profile.isBot);
 
   if (!permissions.canViewCrew) {
     redirect(ROUTES.PROFILE);
@@ -41,7 +41,7 @@ export default async function MemberProfilePage({ params, searchParams }: Member
       </Link>
       <MemberProfile
         memberId={id}
-        viewer={{ id: profile.id, role: profile.role }}
+        viewer={{ id: profile.id, role: profile.role, isReadOnly: profile.isBot }}
         canReviewLeave={permissions.canReviewLeave}
         canReviewTime={permissions.canReviewTime}
         // employment details are admin-only, the same gate as role changes and blocking

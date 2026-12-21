@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import type { ApiError } from '@/types/api-error';
 import content from '../content.json';
 
-export function MyProjects({ role }: MyProjectsProps) {
+export function MyProjects({ role, isReadOnly }: MyProjectsProps) {
   const { data: memberProjects = [], isLoading, error, refetch } = useMyProjects();
 
   function handleRetry() {
@@ -29,12 +29,19 @@ export function MyProjects({ role }: MyProjectsProps) {
         </h2>
         <p className='text-muted-foreground text-sm'>{content.projects.description}</p>
       </div>
-      <MyProjectsContent role={role} isLoading={isLoading} error={error} memberProjects={memberProjects} onRetry={handleRetry} />
+      <MyProjectsContent
+        role={role}
+        isReadOnly={isReadOnly}
+        isLoading={isLoading}
+        error={error}
+        memberProjects={memberProjects}
+        onRetry={handleRetry}
+      />
     </section>
   );
 }
 
-function MyProjectsContent({ role, isLoading, error, memberProjects, onRetry }: MyProjectsContentProps) {
+function MyProjectsContent({ role, isReadOnly, isLoading, error, memberProjects, onRetry }: MyProjectsContentProps) {
   if (isLoading) {
     return <MyProjectsSkeleton />;
   }
@@ -53,14 +60,15 @@ function MyProjectsContent({ role, isLoading, error, memberProjects, onRetry }: 
         <MyProjectRow
           key={memberProject.project.id}
           memberProject={memberProject}
-          canEdit={canEditMemberProject({ role }, memberProject)}
+          canEdit={!isReadOnly && canEditMemberProject({ role }, memberProject)}
+          canTrackTime={!isReadOnly}
         />
       ))}
     </ul>
   );
 }
 
-function MyProjectRow({ memberProject, canEdit }: MyProjectRowProps) {
+function MyProjectRow({ memberProject, canEdit, canTrackTime }: MyProjectRowProps) {
   const { project, membership } = memberProject;
 
   return (
@@ -77,7 +85,7 @@ function MyProjectRow({ memberProject, canEdit }: MyProjectRowProps) {
           {content.projects.membership[membership]}
         </span>
       </div>
-      <ProjectDetailsDialog memberProject={memberProject} canEdit={canEdit} />
+      <ProjectDetailsDialog memberProject={memberProject} canEdit={canEdit} canTrackTime={canTrackTime} />
     </li>
   );
 }
@@ -101,10 +109,12 @@ function MyProjectsSkeleton() {
 
 interface MyProjectsProps {
   role: UserRole;
+  isReadOnly: boolean;
 }
 
 interface MyProjectsContentProps {
   role: UserRole;
+  isReadOnly: boolean;
   isLoading: boolean;
   error: ApiError | null;
   memberProjects: MemberProject[];
@@ -114,4 +124,5 @@ interface MyProjectsContentProps {
 interface MyProjectRowProps {
   memberProject: MemberProject;
   canEdit: boolean;
+  canTrackTime: boolean;
 }

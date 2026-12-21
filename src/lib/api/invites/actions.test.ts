@@ -63,6 +63,15 @@ describe('inviteMember', () => {
       expect(maybeSingle).not.toHaveBeenCalled();
     });
 
+    // a bot's claim says admin, and the invite is written with the service key
+    it('refuses a bot, whatever its owner may invite', async () => {
+      getRouteSession.mockResolvedValue({ role: 'admin' });
+      resolveSessionProfile.mockResolvedValue({ kind: 'active', profile: { id: 'owner-1', isBlocked: false, isBot: true } });
+
+      await expect(inviteMember({ email: 'new@softbee.dev', role: 'worker' })).resolves.toMatchObject({ status: 'forbidden' });
+      expect(inviteUserByEmail).not.toHaveBeenCalled();
+    });
+
     it('refuses a session the Auth server no longer accepts', async () => {
       getRouteSession.mockResolvedValue({ role: 'admin' });
       resolveSessionProfile.mockResolvedValue({ kind: 'none' });

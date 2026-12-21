@@ -78,7 +78,7 @@ function CrewWorkspaceContent({ crew, viewer }: CrewWorkspaceContentProps) {
   const reviewLeave = useReviewLeaveRequest();
 
   const { members, leaveRequests, projects } = crew;
-  const permissions = getCrewPermissions(viewer.role);
+  const permissions = getCrewPermissions(viewer.role, viewer.isReadOnly);
   const visibleMembers = getVisibleMembers(members, viewer);
   const filteredMembers = filterMembers(visibleMembers, filters);
   const membersById = new Map(members.map((member) => [member.id, member]));

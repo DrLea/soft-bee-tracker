@@ -1,0 +1,14 @@
+{
+  "signInRequired": "Sign in again to manage your bot.",
+  "sessionEnded": "Your session has ended. Signing you out…",
+  "notAllowed": "A bot can't manage bot access.",
+  "alreadyExists": "You already have a bot. Reset its password or revoke it first.",
+  "notFound": "You don't have an active bot.",
+  "invalidInput": "Check the email and password.",
+  "invalidPassword": "Check the new password.",
+  "emailTaken": "{email} is already in use. Choose another address.",
+  "unexpectedError": "We couldn't update your bot. Try again in a moment.",
+  "wrongPassword": "Your current password is incorrect.",
+  "passwordThrottled": "Too many incorrect passwords. Try again in 15 minutes.",
+  "revokedWhileCreating": "Your bot was revoked while it was being created, because your password changed or your access was blocked. Create it again."
+}

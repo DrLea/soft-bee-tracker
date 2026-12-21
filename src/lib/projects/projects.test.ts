@@ -396,3 +396,21 @@ describe('secret detection', () => {
     expect(containsSecret('Reset your password in the vault. Docs: https://docs.softbee.dev/atlas')).toBe(false);
   });
 });
+
+describe('read-only project viewer', () => {
+  it('cannot create a project or choose a manager', () => {
+    expect(getProjectsPermissions('admin', true)).toEqual({ canCreate: false, canChooseManager: false });
+  });
+
+  it('keeps team time visible and edits nothing', () => {
+    const project = { managerId: 'manager', memberIds: [] } as unknown as ProjectRecord;
+
+    expect(getProjectAccess(project, { id: 'admin', role: 'admin', isReadOnly: true })).toEqual({
+      canEdit: false,
+      editableFields: [],
+      canManageMembers: false,
+      canChangeStatus: false,
+      canViewTeamTime: true
+    });
+  });
+});

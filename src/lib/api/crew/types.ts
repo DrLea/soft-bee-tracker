@@ -59,6 +59,8 @@ export interface Crew {
 export interface CrewViewer {
   id: string;
   role: UserRole;
+  // a bot session: everything is visible as for its owner, nothing can be changed
+  isReadOnly?: boolean;
 }
 
 export interface ChangeMemberRoleInput {

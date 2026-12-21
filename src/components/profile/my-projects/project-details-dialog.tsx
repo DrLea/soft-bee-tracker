@@ -16,7 +16,7 @@ import { formatText } from '@/lib/format/format-text';
 import { buildTeamReportHref } from '@/lib/reports/team-report-params';
 import content from '../content.json';
 
-export function ProjectDetailsDialog({ memberProject, canEdit }: ProjectDetailsDialogProps) {
+export function ProjectDetailsDialog({ memberProject, canEdit, canTrackTime }: ProjectDetailsDialogProps) {
   const { project, membership } = memberProject;
 
   return (
@@ -50,7 +50,7 @@ export function ProjectDetailsDialog({ memberProject, canEdit }: ProjectDetailsD
         </dl>
 
         <DialogFooter className='gap-2'>
-          {project.status === 'active' ? (
+          {canTrackTime && project.status === 'active' ? (
             <Button variant='outline' render={<Link href={ROUTES.TRACKER} />} nativeButton={false}>
               <ClockIcon data-icon='inline-start' />
               {content.projects.trackTime}
@@ -118,6 +118,7 @@ const PROJECT_TYPE_LABELS: Record<ProjectType, string> = projectsContent.types;
 interface ProjectDetailsDialogProps {
   memberProject: MemberProject;
   canEdit: boolean;
+  canTrackTime: boolean;
 }
 
 interface ProjectAvatarProps {

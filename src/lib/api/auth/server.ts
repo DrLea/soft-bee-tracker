@@ -6,7 +6,7 @@ import { cache } from 'react';
 
 import { ROUTES, SIGN_OUT_REASON_BLOCKED, SIGN_OUT_REASON_PARAM } from '@/constants';
 import { createServerClient } from '@/lib/supabase/server';
-import { mapUserRowToProfile, USER_COLUMNS } from '@/lib/api/auth/mappers';
+import { getBotOwnerId, mapUserRowToProfile, USER_COLUMNS } from '@/lib/api/auth/mappers';
 import type { UserProfile } from '@/lib/api/auth/types';
 import type { ApiError } from '@/types/api-error';
 import { buildLoginPath, getRouteAccess, getRouteSessionFromClaim, type RouteSession } from '@/lib/route-access';
@@ -51,7 +51,13 @@ export const resolveSessionProfile = cache(async (): Promise<SessionProfileState
     return { kind: 'none' };
   }
 
-  const { data, error } = await supabase.from('users').select(USER_COLUMNS).eq('id', userData.user.id).single();
+  // a bot has no profile of its own: it shows its owner's. the claim is verified here
+  const botOwnerId = getBotOwnerId(await getVerifiedClaims());
+  const { data, error } = await supabase
+    .from('users')
+    .select(USER_COLUMNS)
+    .eq('id', botOwnerId ?? userData.user.id)
+    .single();
 
   // no profile row: the session can never use the app, so clear its cookies
   if (error?.code === NO_ROWS_ERROR_CODE) {
@@ -72,7 +78,7 @@ export const resolveSessionProfile = cache(async (): Promise<SessionProfileState
     return { kind: 'reset', signOutPath: ROUTES.SIGN_OUT };
   }
 
-  const profile = mapUserRowToProfile(data);
+  const profile: UserProfile = { ...mapUserRowToProfile(data), isBot: botOwnerId !== null };
 
   // the JWT hook copies user_role only, so the proxy can't see a block; cut a
   // blocked user's live session here, the same way signInWithPassword does
@@ -87,10 +93,9 @@ export const resolveSessionProfile = cache(async (): Promise<SessionProfileState
 // claim, so the sidebar, page guards, proxy and RLS never disagree.
 // null means no valid session. cached per request like getSessionProfile.
 export const getRouteSession = cache(async (): Promise<RouteSession | null> => {
-  const supabase = await createServerClient();
-  const { data, error } = await supabase.auth.getClaims();
+  const claims = await getVerifiedClaims();
 
-  return error || !data ? null : getRouteSessionFromClaim(data.claims.user_role);
+  return claims ? getRouteSessionFromClaim(claims.user_role) : null;
 });
 
 /**
@@ -137,6 +142,14 @@ export async function requireRouteAccess(pathname: string): Promise<UserProfile>
 
   return profile;
 }
+
+// shared by the profile and the route session, so a request verifies the token once
+const getVerifiedClaims = cache(async () => {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+
+  return error || !data ? null : data.claims;
+});
 
 // only these mean the session is really gone: no cookie at all, or the Auth
 // server rejecting the JWT (401/403 covers bad_jwt, session_not_found and
