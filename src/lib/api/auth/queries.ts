@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { createBrowserClient } from '@/lib/supabase/client';
-import { mapUserRowToProfile, readBotOwnerId, USER_COLUMNS } from '@/lib/api/auth/mappers';
+import { getBotOwnerId, mapUserRowToProfile, USER_COLUMNS } from '@/lib/api/auth/mappers';
 import type { UserProfile } from '@/lib/api/auth/types';
 import type { ApiError } from '@/types/api-error';
 import content from './content.json';
@@ -23,8 +23,8 @@ export async function fetchSessionProfile(): Promise<UserProfile | null> {
   }
 
   // a bot has no profile of its own: it shows its owner's
-  const { data: sessionData } = await supabase.auth.getSession();
-  const botOwnerId = readBotOwnerId(sessionData.session?.access_token);
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const botOwnerId = getBotOwnerId(claimsData?.claims);
   const { data, error } = await supabase
     .from('users')
     .select(USER_COLUMNS)
@@ -50,12 +50,12 @@ export async function fetchSessionProfile(): Promise<UserProfile | null> {
 }
 
 // the id whose rows count as the user's own: the owner's for a bot.
-// reads the id from the local session instead of asking the Auth server like
-// getUser() does: callers only narrow queries to the user's own rows, and RLS
-// still authorizes every request from the JWT
+// getClaims() verifies the local session's JWT against the project's signing keys
+// (it asks the Auth server only for symmetric HS256 keys); RLS still authorizes
+// every request from the JWT
 export async function getSignedInUserId(): Promise<string | null> {
   const supabase = createBrowserClient();
-  const { data, error } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getClaims();
 
   if (error) {
     throw {
@@ -64,11 +64,11 @@ export async function getSignedInUserId(): Promise<string | null> {
     } satisfies ApiError;
   }
 
-  if (!data.session) {
+  if (!data) {
     return null;
   }
 
-  return readBotOwnerId(data.session.access_token) ?? data.session.user.id;
+  return getBotOwnerId(data.claims) ?? data.claims.sub;
 }
 
 export function useSessionProfile() {

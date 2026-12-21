@@ -53,24 +53,6 @@ export function getBotOwnerId(claims: object | null | undefined): string | null 
   return parsed.success ? (parsed.data.bot_owner_id ?? null) : null;
 }
 
-// the same claim read from a token without verifying its signature: it only picks whose
-// rows to ask for, and rls authorizes every request from the database, not from this value
-export function readBotOwnerId(accessToken: string | undefined): string | null {
-  const payload = accessToken?.split('.')[1];
-
-  if (!payload) {
-    return null;
-  }
-
-  try {
-    const parsed = botClaimsSchema.safeParse(JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))));
-
-    return parsed.success ? (parsed.data.bot_owner_id ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
 const botClaimsSchema = z.object({ bot_owner_id: z.string().nullish() });
 
 export function parseUserPositions(value: Json): UserPositions | null {
