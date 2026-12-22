@@ -1,0 +1,34 @@
+# Standalone: the service with its own PostgreSQL. Does not touch Supabase.
+name: hours-import
+
+services:
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/hours
+      BOOTSTRAP_SCHEMA: "true"
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+    ports:
+      # Only this computer: the service has no authentication.
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: hours
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h: during its first setup PostgreSQL answers on the socket only, before it is really ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "hours"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  db-data:

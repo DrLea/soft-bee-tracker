@@ -253,6 +253,10 @@ supabase db push --remote             # applies migrations only; asks for confir
 
 Migrations use 14-digit UTC timestamps: `YYYYMMDDHHmmss_description.sql`. All tables must have RLS enabled. See `.cursor/rules/supabase-db.mdc` for policy conventions.
 
+## Services
+
+- [`services/hours-import`](services/hours-import/README.md): FastAPI service that imports team hours from a CSV file into `trackers`.
+
 ## Code quality
 
 - **ESLint** + **Prettier** — run `yarn lint` before committing

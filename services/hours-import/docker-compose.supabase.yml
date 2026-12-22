@@ -1,0 +1,14 @@
+# The service against local Supabase. Run `yarn sb:start` first.
+name: hours-import-supabase
+
+services:
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@host.docker.internal:54322/postgres
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Only this computer: the service has no authentication.
+      - "127.0.0.1:8000:8000"
